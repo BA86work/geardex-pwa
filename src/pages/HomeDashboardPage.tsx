@@ -392,7 +392,11 @@ export function HomeDashboardPage({
                 : 'text-white/95'
             }`}
           >
-            <ClipboardText size={17} weight="duotone" />
+            <ClipboardText
+              size={17}
+              weight="duotone"
+              className={mode === 'annual' ? 'animate-icon-nod' : ''}
+            />
             ตรวจคลังทั้งร้าน
           </button>
 
@@ -401,11 +405,15 @@ export function HomeDashboardPage({
             onClick={() => switchMode('event')}
             className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[13px] font-extrabold transition-colors ${
               mode === 'event'
-                ? 'text-[#0369A1] dark:text-sky-300'
+                ? 'text-[#187A82] dark:text-teal-300'
                 : 'text-white/95'
             }`}
           >
-            <Truck size={17} weight="duotone" />
+            <Truck
+              size={17}
+              weight="duotone"
+              className={mode === 'event' ? 'animate-truck-go' : ''}
+            />
             เบิกของออกกอง
           </button>
         </div>
@@ -438,9 +446,13 @@ export function HomeDashboardPage({
             )}
           </div>
 
-          {/* Circular Progress Gauge */}
+          {/* Circular Progress Gauge with Radar Pulse */}
           <div className="relative mt-4 flex flex-col items-center text-center">
             <div className="relative flex h-28 w-28 items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="animate-radar-pulse pointer-events-none absolute inset-0 rounded-full ring-2 ring-[#24C49B]/50"
+              />
               <svg
                 className="h-full w-full -rotate-90"
                 viewBox="0 0 112 112"
@@ -642,8 +654,8 @@ export function HomeDashboardPage({
         </section>
       ) : (
         /* =================================================================== */
-        /* MODE 2: SHOOT DISPATCH & RETURN HUB (Distinct Amber/Emerald Flow!)  */
-        /* 1. Setup Date & Job -> 2. Pick Exact Gear -> 3. Return SAME Job!    */
+        /* MODE 2: SHOOT DISPATCH & RETURN HUB (Cohesive Pokémon GO Green!)    */
+        /* Distinct via 3-Step Horizontal Flow Pipeline + Staggered Cards      */
         /* =================================================================== */
         <div
           key="mode-event"
@@ -651,14 +663,14 @@ export function HomeDashboardPage({
             slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'
           }`}
         >
-          {/* Dispatch Hub Hero Card — Harmonious Ocean-Cyan GearDex Theme */}
+          {/* Dispatch Hub Hero Card — Pokémon GO Mint-Teal with Horizontal Journey Pipeline */}
           <section className="pogo-card overflow-hidden p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-extrabold text-[#0369A1] ring-1 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800">
-                <Truck size={15} weight="fill" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF9F2] px-3.5 py-1.5 text-xs font-extrabold text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300">
+                <Truck size={15} weight="fill" className="animate-truck-go" />
                 ระบบเบิกของออกกอง
               </span>
-              <span className="text-xs font-bold text-slate-400">
+              <span className="text-xs font-bold text-[#229A86] dark:text-teal-400">
                 เลือกเฉพาะของที่ขนไป
               </span>
             </div>
@@ -670,21 +682,26 @@ export function HomeDashboardPage({
               ตั้งชื่องานและวันออกกอง → เลือกเฉพาะชิ้นที่จะขนไป → ขากลับกดเข้างานเดิมเพื่อเช็คคืนตามรายการที่เบิกไป
             </p>
 
-            {/* 3-Step Visual Journey */}
-            <div className="mt-3.5 grid grid-cols-3 gap-2 text-center">
+            {/* 3-Step Horizontal Pipeline with Connecting Flow Line */}
+            <div className="relative mt-4 grid grid-cols-3 gap-2 text-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[18%] right-[18%] top-5 h-0.5 bg-gradient-to-r from-[#9BE285] via-[#24C49B] to-[#187A82]/60"
+              />
               {[
-                { num: '1', label: 'ตั้งวัน & งาน' },
-                { num: '2', label: 'เลือกของเบิก' },
-                { num: '3', label: 'ขากลับเช็คคืน' },
+                { num: '1', label: 'ตั้งวัน & งาน', delay: '0ms' },
+                { num: '2', label: 'เลือกของเบิก', delay: '70ms' },
+                { num: '3', label: 'ขากลับเช็คคืน', delay: '140ms' },
               ].map((st) => (
                 <div
                   key={st.num}
-                  className="rounded-2xl bg-sky-50/75 px-2 py-2.5 ring-1 ring-sky-200/75 dark:bg-sky-950/30 dark:ring-sky-900/50"
+                  style={{ animationDelay: st.delay }}
+                  className="animate-stagger-up relative z-10 rounded-2xl bg-[#F4FBF7]/95 px-2 py-2.5 ring-1 ring-emerald-200/80 dark:bg-teal-950/35 dark:ring-teal-900/60"
                 >
-                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-[#0284C7] text-xs font-black text-white">
+                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#9BE285] to-[#24C49B] text-xs font-black text-white shadow-xs">
                     {st.num}
                   </div>
-                  <div className="mt-1.5 text-xs font-bold text-[#0C4A6E] dark:text-sky-200">
+                  <div className="mt-1.5 text-xs font-bold text-[#187A82] dark:text-teal-200">
                     {st.label}
                   </div>
                 </div>
@@ -695,7 +712,7 @@ export function HomeDashboardPage({
               <button
                 type="button"
                 onClick={() => setEventPickerOpen(true)}
-                className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0369A1] text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(3,105,161,0.28)] transition-transform active:scale-[0.98]"
+                className="pogo-btn-primary mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold transition-transform active:scale-[0.98]"
               >
                 <Plus size={20} weight="bold" />
                 สร้างใบเบิกออกกองใหม่
@@ -709,16 +726,17 @@ export function HomeDashboardPage({
               <div className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 งานที่กำลังเช็คอยู่ ({activeEventRounds.length})
               </div>
-              {activeEventRounds.map((job) => {
+              {activeEventRounds.map((job, idx) => {
                 const jobStats = computeSessionStats(equipment, job);
                 const isReturn = job.phase === 'checkin';
                 return (
                   <div
                     key={job.id}
-                    className={`pogo-card space-y-3.5 p-4 ring-2 ${
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    className={`animate-stagger-up pogo-card space-y-3.5 p-4 ring-2 ${
                       isReturn
-                        ? 'ring-[#10B981]/80'
-                        : 'ring-[#0EA5E9]/80'
+                        ? 'ring-[#187A82]/75'
+                        : 'ring-[#24C49B]/80'
                     }`}
                   >
                     <div className="space-y-1.5">
@@ -726,14 +744,22 @@ export function HomeDashboardPage({
                         <span
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap ${
                             isReturn
-                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-sky-50 text-[#0369A1] ring-1 ring-sky-200 dark:bg-sky-950/60 dark:text-sky-300'
+                              ? 'bg-[#E6F7F2] text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300'
+                              : 'bg-[#EEF9F2] text-[#188F7A] ring-1 ring-[#8EE0B9] dark:bg-teal-950/60 dark:text-teal-300'
                           }`}
                         >
                           {isReturn ? (
-                            <ArrowUUpLeft size={14} weight="bold" />
+                            <ArrowUUpLeft
+                              size={14}
+                              weight="bold"
+                              className="animate-truck-return"
+                            />
                           ) : (
-                            <Truck size={14} weight="fill" />
+                            <Truck
+                              size={14}
+                              weight="fill"
+                              className="animate-truck-go"
+                            />
                           )}
                           {isReturn ? 'ขากลับ · รับของคืน' : 'ขาออก · กำลังจัดของ'}
                         </span>
@@ -760,7 +786,7 @@ export function HomeDashboardPage({
                           {job.shootDate}
                         </span>
                         <span>·</span>
-                        <span className="font-bold text-[#0369A1] dark:text-sky-300">
+                        <span className="font-bold text-[#187A82] dark:text-teal-300">
                           เบิก {jobStats.totalItems} รายการ
                         </span>
                       </div>
@@ -772,18 +798,14 @@ export function HomeDashboardPage({
                         <span className="text-slate-600 dark:text-slate-300">
                           ความคืบหน้า
                         </span>
-                        <span className="tabular-nums text-[#0369A1] dark:text-sky-300">
+                        <span className="tabular-nums text-[#187A82] dark:text-teal-300">
                           {jobStats.checkedCount}/{jobStats.totalItems} รายการ (
                           {jobStats.progressPercent}%)
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E3F4EC] dark:bg-teal-950">
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            isReturn
-                              ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
-                              : 'bg-gradient-to-r from-[#38BDF8] to-[#0284C7]'
-                          }`}
+                          className="h-full rounded-full bg-gradient-to-r from-[#9EE285] to-[#24C49B] transition-all duration-500"
                           style={{ width: `${jobStats.progressPercent}%` }}
                         />
                       </div>
@@ -794,11 +816,7 @@ export function HomeDashboardPage({
                       <button
                         type="button"
                         onClick={() => handleResumeEventRound(job)}
-                        className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold text-white shadow-sm transition-transform active:scale-[0.98] ${
-                          isReturn
-                            ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
-                            : 'bg-gradient-to-r from-[#0EA5E9] to-[#0369A1]'
-                        }`}
+                        className="pogo-btn-primary flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold transition-transform active:scale-[0.98]"
                       >
                         <Play size={18} weight="fill" />
                         {isReturn

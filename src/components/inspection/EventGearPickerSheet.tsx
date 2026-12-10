@@ -170,7 +170,7 @@ export function EventGearPickerSheet({
           <button
             type="button"
             onClick={() => setStep(2)}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0369A1] text-[15px] font-extrabold text-white shadow-[0_8px_20px_rgba(3,105,161,0.28)] transition-transform active:scale-[0.98]"
+            className="pogo-btn-primary flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold transition-transform active:scale-[0.98]"
           >
             <span>ถัดไป: เลือกอุปกรณ์</span>
             <ArrowRight size={18} weight="bold" />
@@ -180,7 +180,7 @@ export function EventGearPickerSheet({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="flex min-h-[50px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-5 text-sm font-bold text-slate-700 active:scale-95 dark:bg-zinc-800 dark:text-slate-200"
+              className="flex min-h-[50px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#EEF9F2] px-5 text-sm font-bold text-[#187A82] ring-1 ring-[#8EE0B9]/80 active:scale-95 dark:bg-teal-950/60 dark:text-teal-300"
             >
               <ArrowLeft size={17} weight="bold" />
               กลับ
@@ -189,7 +189,7 @@ export function EventGearPickerSheet({
               type="button"
               disabled={selectedIds.length === 0}
               onClick={handleConfirm}
-              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0369A1] text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(3,105,161,0.28)] transition-transform active:scale-[0.98] disabled:opacity-40"
+              className="pogo-btn-primary flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full text-sm font-extrabold transition-transform active:scale-[0.98] disabled:opacity-40"
             >
               <Truck size={18} weight="fill" />
               <span>เริ่มเบิก ({selectedIds.length} รายการ)</span>
@@ -199,12 +199,12 @@ export function EventGearPickerSheet({
       }
     >
       {step === 1 ? (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div key="step-1" className="animate-slide-left flex min-h-0 flex-1 flex-col">
           <ScrollSection deps={[step, preset]}>
             <div className="space-y-4">
               {/* Job Title */}
               <div>
-                <label className="mb-1.5 block text-xs font-extrabold text-[#0369A1] dark:text-sky-300">
+                <label className="mb-1.5 block text-xs font-extrabold text-[#187A82] dark:text-teal-300">
                   ชื่องาน / สถานที่ออกกอง
                 </label>
                 <input
@@ -212,7 +212,7 @@ export function EventGearPickerSheet({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="เช่น งานพิธีรับปริญญา / ถ่ายนอกสถานที่"
-                  className="h-12 w-full rounded-2xl border border-sky-200 bg-white px-4 text-sm font-semibold text-[#1E3A3A] outline-none focus:border-[#0284C7] dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  className="h-12 w-full rounded-2xl border border-emerald-200 bg-white px-4 text-sm font-semibold text-[#1E3A3A] outline-none focus:border-[#187A82] dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
                 />
               </div>
 
@@ -228,7 +228,7 @@ export function EventGearPickerSheet({
 
               {/* Quick Starter Presets */}
               <div>
-                <div className="mb-2 text-xs font-extrabold text-[#0369A1] dark:text-sky-300">
+                <div className="mb-2 text-xs font-extrabold text-[#187A82] dark:text-teal-300">
                   ชุดเริ่มต้นแบบด่วน (ไปปรับเพิ่ม/ลดได้ในขั้นถัดไป)
                 </div>
                 <div className="space-y-2">
@@ -241,8 +241,8 @@ export function EventGearPickerSheet({
                         onClick={() => applyPreset(p.id)}
                         className={`flex min-h-[62px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.99] ${
                           active
-                            ? 'bg-sky-50 ring-2 ring-[#0EA5E9] dark:bg-sky-950/40 dark:ring-sky-500'
-                            : 'bg-white ring-1 ring-slate-200/90 hover:bg-sky-50/40 dark:bg-zinc-900 dark:ring-zinc-700'
+                            ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
+                            : 'bg-white ring-1 ring-emerald-100 hover:bg-[#F5FBF8] dark:bg-zinc-900 dark:ring-zinc-700'
                         }`}
                       >
                         <div className="min-w-0">
@@ -256,8 +256,8 @@ export function EventGearPickerSheet({
                         <span
                           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
                             active
-                              ? 'bg-[#0284C7] text-white'
-                              : 'bg-slate-100 text-transparent dark:bg-zinc-800'
+                              ? 'bg-[#24C49B] text-white'
+                              : 'bg-[#EEF9F2] text-transparent dark:bg-zinc-800'
                           }`}
                         >
                           <Check size={14} weight="bold" />
@@ -271,7 +271,7 @@ export function EventGearPickerSheet({
           </ScrollSection>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+        <div key="step-2" className="animate-slide-right flex min-h-0 flex-1 flex-col gap-2.5">
           {/* SECTION 1 (Fixed): Search + Category Filter Pills */}
           <div className="shrink-0 space-y-2">
             <div className="relative">
@@ -284,7 +284,7 @@ export function EventGearPickerSheet({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="ค้นหาชื่อกล้อง, เลนส์, ไฟ..."
-                className="h-11 w-full rounded-full border border-sky-200/90 bg-sky-50/40 pl-10 pr-4 text-sm outline-none focus:border-[#0284C7] dark:border-zinc-700 dark:bg-zinc-900"
+                className="h-11 w-full rounded-full border border-emerald-200/90 bg-[#F4FBF7] pl-10 pr-4 text-sm outline-none focus:border-[#187A82] dark:border-zinc-700 dark:bg-zinc-900"
               />
             </div>
 
@@ -294,8 +294,8 @@ export function EventGearPickerSheet({
                 onClick={() => setCatFilter('all')}
                 className={`min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-bold active:scale-95 ${
                   catFilter === 'all'
-                    ? 'bg-[#0369A1] text-white'
-                    : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-slate-300'
+                    ? 'bg-[#187A82] text-white'
+                    : 'bg-[#EEF9F2] text-[#187A82] dark:bg-zinc-800 dark:text-slate-300'
                 }`}
               >
                 ทั้งหมด ({activeItems.length})
@@ -307,8 +307,8 @@ export function EventGearPickerSheet({
                   onClick={() => setCatFilter(cat)}
                   className={`min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-bold active:scale-95 ${
                     catFilter === cat
-                      ? 'bg-[#0369A1] text-white'
-                      : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-slate-300'
+                      ? 'bg-[#187A82] text-white'
+                      : 'bg-[#EEF9F2] text-[#187A82] dark:bg-zinc-800 dark:text-slate-300'
                   }`}
                 >
                   {CATEGORY_LABELS[cat].split(' ')[0]}
@@ -321,7 +321,7 @@ export function EventGearPickerSheet({
           <ScrollSection
             deps={[filteredItems.length, selectedIds.length, catFilter]}
             header={
-              <div className="flex items-center justify-between text-xs font-extrabold text-[#0369A1] dark:text-sky-300">
+              <div className="flex items-center justify-between text-xs font-extrabold text-[#187A82] dark:text-teal-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Package size={16} weight="fill" />
                   เลือกแล้ว {selectedIds.length} รายการ
@@ -330,7 +330,7 @@ export function EventGearPickerSheet({
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="min-h-[32px] rounded-full bg-white px-3 text-xs font-bold text-slate-500 ring-1 ring-slate-200 active:scale-95"
+                    className="min-h-[32px] rounded-full bg-white px-3 text-xs font-bold text-slate-500 ring-1 ring-emerald-200 active:scale-95"
                   >
                     ล้างที่เลือก
                   </button>
@@ -354,16 +354,16 @@ export function EventGearPickerSheet({
                     onClick={() => toggleItem(item.id)}
                     className={`flex min-h-[62px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all active:scale-[0.99] ${
                       checked
-                        ? 'bg-sky-50 ring-2 ring-[#0EA5E9] dark:bg-sky-950/40 dark:ring-sky-500'
-                        : 'bg-white ring-1 ring-slate-200/80 dark:bg-zinc-900 dark:ring-zinc-700'
+                        ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
+                        : 'bg-white ring-1 ring-emerald-100/90 dark:bg-zinc-900 dark:ring-zinc-700'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
                         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
                           checked
-                            ? 'border-[#0284C7] bg-[#0284C7] text-white'
-                            : 'border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-800'
+                            ? 'border-[#24C49B] bg-[#24C49B] text-white'
+                            : 'border-emerald-300 bg-white dark:border-zinc-600 dark:bg-zinc-800'
                         }`}
                       >
                         {checked && <Check size={14} weight="bold" />}

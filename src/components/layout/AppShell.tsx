@@ -31,18 +31,18 @@ const MOOD_SURFACE: Record<
 > = {
   annual: {
     bg: 'bg-[#EEF8F5] dark:bg-[#0B1414]',
-    header: 'bg-[#187A82]/95 dark:bg-[#0E2424]/95',
-    wash: 'from-[#187A82] via-[#5AC2B0]/80 to-transparent dark:from-[#164A48] dark:via-[#113130]/50 dark:to-transparent',
+    header: 'bg-[#3CA99B]/95 dark:bg-[#0E2424]/95',
+    wash: 'from-[#3CA99B] via-[#7AD5B2]/80 to-transparent dark:from-[#164A48] dark:via-[#113130]/50 dark:to-transparent',
   },
   checkout: {
-    bg: 'bg-[#F0F8FC] dark:bg-[#0B151D]',
-    header: 'bg-[#0369A1]/95 dark:bg-[#0C273B]/95',
-    wash: 'from-[#0284C7] via-[#7DD3FC]/75 to-transparent dark:from-[#0C4A6E] dark:via-[#0B2D45]/50 dark:to-transparent',
+    bg: 'bg-[#F0FAF3] dark:bg-[#0B1511]',
+    header: 'bg-[#3CA99B]/95 dark:bg-[#0F261F]/95',
+    wash: 'from-[#3CA99B] via-[#9EE29B]/85 to-transparent dark:from-[#1B4D3E] dark:via-[#123328]/50 dark:to-transparent',
   },
   checkin: {
     bg: 'bg-[#ECF9F4] dark:bg-[#091513]',
-    header: 'bg-[#059669]/95 dark:bg-[#0D2621]/95',
-    wash: 'from-[#059669] via-[#6EE7B7]/80 to-transparent dark:from-[#134B3F] dark:via-[#0E312B]/50 dark:to-transparent',
+    header: 'bg-[#2BB89A]/95 dark:bg-[#0D2621]/95',
+    wash: 'from-[#2BB89A] via-[#7EE0B5]/85 to-transparent dark:from-[#134B3F] dark:via-[#0E312B]/50 dark:to-transparent',
   },
   neutral: {
     bg: 'bg-[#EFF8F5] dark:bg-[#0B1413]',

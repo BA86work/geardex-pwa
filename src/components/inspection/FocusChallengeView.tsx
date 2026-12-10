@@ -68,7 +68,7 @@ interface FocusChallengeViewProps {
 
 const STICKY_SURFACE: Record<ThemeKey, string> = {
   annual: 'bg-[#EEF8F5]/95 dark:bg-[#0B1414]/95',
-  checkout: 'bg-[#F0F8FC]/95 dark:bg-[#0B151D]/95',
+  checkout: 'bg-[#F0FAF3]/95 dark:bg-[#0B1511]/95',
   checkin: 'bg-[#ECF9F4]/95 dark:bg-[#091513]/95',
 };
 
