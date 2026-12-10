@@ -48,7 +48,7 @@ import { canInspect } from '../../utils/rbac';
 import { BottomSheet } from '../ui/BottomSheet';
 import { ScrollSection } from '../ui/ScrollSection';
 import { ExtraOrdersSheet } from './ExtraOrdersSheet';
-import { compressImageFile } from '../../utils/imageCompression';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 const QrScannerSheet = lazy(() =>
   import('../qr/QrScannerSheet').then((m) => ({ default: m.QrScannerSheet }))
@@ -149,6 +149,10 @@ export function FocusChallengeView({
     note?: string;
   } | null>(null);
   const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<{
+    mode: 'card' | 'editor';
+    item: EquipmentItem;
+  } | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('all');
 
   const unresolvedDisputes = useMemo(
@@ -262,42 +266,40 @@ export function FocusChallengeView({
     setSelectedTag('all');
   };
 
-  const handleCardQuickPhoto = async (
-    item: EquipmentItem,
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !editable) return;
-    try {
-      const compressed = await compressImageFile(file, 960, 0.78);
-      const existing = activeSession.entries[item.id];
-      const targetQty = getTargetQtyForSession(
-        item,
-        activeSession,
-        linkedCheckout
-      );
-      const foundQty =
-        existing && existing.status !== 'pending'
-          ? existing.foundQty
-          : targetQty;
-      const damagedQty =
-        existing && existing.status !== 'pending' ? existing.damagedQty : 0;
-      const bal = calculateItemBalance({
-        expectedQty: targetQty,
-        foundQty,
-        damagedQty,
-      });
-      updateEntry(item.id, {
-        status: bal.derivedStatus,
-        foundQty: bal.foundQty,
-        damagedQty: bal.damagedQty,
-        photoDataUrl: compressed,
-      });
-      showToast(`ถ่ายรูปยืนยัน #${item.itemNo} ${item.name} แล้ว ✓`);
-    } catch {
-      showToast('ไม่สามารถอ่านไฟล์รูปได้');
+  const handleCameraCaptured = (photoDataUrl: string) => {
+    if (!cameraTarget) return;
+    const { mode, item } = cameraTarget;
+    setCameraTarget(null);
+
+    if (mode === 'editor') {
+      setEditPhoto(photoDataUrl);
+      showToast('ถ่ายรูปยืนยันแล้ว ✓ กดบันทึกได้เลย');
+      return;
     }
+
+    // Card 1-tap instant capture -> mark checked immediately!
+    const existing = activeSession.entries[item.id];
+    const targetQty = getTargetQtyForSession(
+      item,
+      activeSession,
+      linkedCheckout
+    );
+    const foundQty =
+      existing && existing.status !== 'pending' ? existing.foundQty : targetQty;
+    const damagedQty =
+      existing && existing.status !== 'pending' ? existing.damagedQty : 0;
+    const bal = calculateItemBalance({
+      expectedQty: targetQty,
+      foundQty,
+      damagedQty,
+    });
+    updateEntry(item.id, {
+      status: bal.derivedStatus,
+      foundQty: bal.foundQty,
+      damagedQty: bal.damagedQty,
+      photoDataUrl,
+    });
+    showToast(`ถ่ายรูปยืนยัน #${item.itemNo} ${item.name} แล้ว ✓`);
   };
 
   const handleOpenNextUnverified = () => {
@@ -423,17 +425,6 @@ export function FocusChallengeView({
       photoDataUrl: editPhoto,
     });
     setEditingItem(null);
-  };
-
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressImageFile(file, 960, 0.78);
-      setEditPhoto(compressed);
-    } catch {
-      showToast('ไม่สามารถอ่านไฟล์รูปได้');
-    }
   };
 
   const handleScanCode = (code: string) => {
@@ -940,10 +931,12 @@ export function FocusChallengeView({
                     )}
                   </button>
 
-                  {/* Bottom 1-Tap Mandatory Photo Proof Bar */}
+                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (In-App Live Camera!) */}
                   {editable && (
                     <div className="mt-2 flex items-center gap-1 pt-1">
-                      <label
+                      <button
+                        type="button"
+                        onClick={() => setCameraTarget({ mode: 'card', item })}
                         className={`flex min-h-[32px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full text-[10.5px] font-extrabold transition-transform active:scale-95 ${
                           hasPhoto
                             ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
@@ -952,14 +945,7 @@ export function FocusChallengeView({
                       >
                         <Camera size={13} weight="fill" />
                         <span>{hasPhoto ? 'มีรูปแล้ว' : 'ถ่ายยืนยัน'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={(e) => void handleCardQuickPhoto(item, e)}
-                        />
-                      </label>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditor(item)}
@@ -1679,9 +1665,13 @@ export function FocusChallengeView({
                     )}
                 </div>
 
-                {/* Mandatory Photo Evidence + Save CTA */}
+                {/* Mandatory Photo Evidence + Save CTA (In-App Live Camera!) */}
                 <div className="flex items-center gap-2">
-                  <label
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCameraTarget({ mode: 'editor', item: editingItem })
+                    }
                     className={`flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold active:scale-95 ${
                       editPhoto
                         ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300'
@@ -1690,14 +1680,7 @@ export function FocusChallengeView({
                   >
                     <Camera size={15} weight="fill" />
                     {editPhoto ? 'ถ่ายใหม่' : 'ถ่ายรูปยืนยัน *'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={handlePhotoUpload}
-                    />
-                  </label>
+                  </button>
 
                   {editable && (
                     <button
@@ -1732,6 +1715,27 @@ export function FocusChallengeView({
           </div>,
           document.body
         )}
+
+      {/* Instant In-App Live Camera Shutter (Prevents Android OS tab discard & 10x faster!) */}
+      <CameraCaptureModal
+        open={Boolean(cameraTarget)}
+        title={
+          cameraTarget
+            ? `#${cameraTarget.item.itemNo} ${cameraTarget.item.name}`
+            : ''
+        }
+        subtitle={
+          cameraTarget
+            ? `จำนวน ${getTargetQtyForSession(
+                cameraTarget.item,
+                activeSession,
+                linkedCheckout
+              )} ชิ้น · แตะปุ่มสีเขียวเพื่อถ่ายยืนยันทันที`
+            : undefined
+        }
+        onCapture={handleCameraCaptured}
+        onClose={() => setCameraTarget(null)}
+      />
     </div>
   );
 }

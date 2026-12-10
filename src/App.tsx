@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider } from './store/useAppStore';
 import { AppShell, CanvasMood, TabId } from './components/layout/AppShell';
 import { HomeDashboardPage } from './pages/HomeDashboardPage';
@@ -37,20 +37,71 @@ function readInitialSignLink(): { sessionId: string; userId?: string } | null {
   };
 }
 
+const NAV_STATE_KEY = 'geardex_nav_state_v1';
+
+interface PersistedNavState {
+  activeTab: TabId;
+  homeMode: InspectionType;
+  homeEventPhase: 'checkout' | 'checkin';
+  inFocusMode: boolean;
+  focusCategory?: EquipmentCategory;
+}
+
+function loadNavState(): PersistedNavState {
+  try {
+    const raw = sessionStorage.getItem(NAV_STATE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedNavState>;
+      return {
+        activeTab: parsed.activeTab === 'manage' ? 'manage' : 'home',
+        homeMode: parsed.homeMode === 'annual' ? 'annual' : 'event',
+        homeEventPhase:
+          parsed.homeEventPhase === 'checkin' ? 'checkin' : 'checkout',
+        inFocusMode: Boolean(parsed.inFocusMode),
+        focusCategory: parsed.focusCategory,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    activeTab: 'home',
+    homeMode: 'event',
+    homeEventPhase: 'checkout',
+    inFocusMode: false,
+  };
+}
+
 function AppContent() {
-  const [activeTab, setActiveTab] = useState<TabId>('home');
-  const [homeMode, setHomeMode] = useState<InspectionType>('event');
+  const [initialNav] = useState<PersistedNavState>(() => loadNavState());
+  const [activeTab, setActiveTab] = useState<TabId>(initialNav.activeTab);
+  const [homeMode, setHomeMode] = useState<InspectionType>(initialNav.homeMode);
   const [homeEventPhase, setHomeEventPhase] = useState<'checkout' | 'checkin'>(
-    'checkout'
+    initialNav.homeEventPhase
   );
-  const [inFocusMode, setInFocusMode] = useState(false);
+  const [inFocusMode, setInFocusMode] = useState(initialNav.inFocusMode);
   const [focusCategory, setFocusCategory] = useState<
     EquipmentCategory | undefined
-  >(undefined);
+  >(initialNav.focusCategory);
   const [signLinkTarget, setSignLinkTarget] = useState<{
     sessionId: string;
     userId?: string;
   } | null>(() => readInitialSignLink());
+
+  useEffect(() => {
+    try {
+      const payload: PersistedNavState = {
+        activeTab,
+        homeMode,
+        homeEventPhase,
+        inFocusMode,
+        focusCategory,
+      };
+      sessionStorage.setItem(NAV_STATE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeTab, homeMode, homeEventPhase, inFocusMode, focusCategory]);
 
   const homeMood: CanvasMood =
     homeMode === 'annual' ? 'annual' : homeEventPhase;
