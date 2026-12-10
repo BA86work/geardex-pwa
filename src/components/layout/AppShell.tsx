@@ -35,9 +35,9 @@ const MOOD_SURFACE: Record<
     wash: 'from-[#187A82] via-[#5AC2B0]/80 to-transparent dark:from-[#164A48] dark:via-[#113130]/50 dark:to-transparent',
   },
   checkout: {
-    bg: 'bg-[#FFFBF2] dark:bg-[#17120A]',
-    header: 'bg-[#D97706]/95 dark:bg-[#3A2208]/95',
-    wash: 'from-[#EA580C] via-[#FBBF24]/75 to-transparent dark:from-[#6C3408] dark:via-[#3D2008]/50 dark:to-transparent',
+    bg: 'bg-[#F0F8FC] dark:bg-[#0B151D]',
+    header: 'bg-[#0369A1]/95 dark:bg-[#0C273B]/95',
+    wash: 'from-[#0284C7] via-[#7DD3FC]/75 to-transparent dark:from-[#0C4A6E] dark:via-[#0B2D45]/50 dark:to-transparent',
   },
   checkin: {
     bg: 'bg-[#ECF9F4] dark:bg-[#091513]',

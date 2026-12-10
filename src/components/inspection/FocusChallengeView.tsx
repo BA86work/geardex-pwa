@@ -17,7 +17,6 @@ import {
   ShareNetwork,
   ShieldCheck,
   ShoppingCartSimple,
-  SlidersHorizontal,
   Star,
   Trophy,
   WarningCircle,
@@ -36,7 +35,6 @@ import {
   compareCheckoutAndCheckin,
   formatLineSummary,
   getSessionEquipment,
-  getSessionModeLabel,
 } from '../../utils/inspection';
 import {
   calculateItemBalance,
@@ -70,7 +68,7 @@ interface FocusChallengeViewProps {
 
 const STICKY_SURFACE: Record<ThemeKey, string> = {
   annual: 'bg-[#EEF8F5]/95 dark:bg-[#0B1414]/95',
-  checkout: 'bg-[#FFFBF2]/95 dark:bg-[#17120A]/95',
+  checkout: 'bg-[#F0F8FC]/95 dark:bg-[#0B151D]/95',
   checkin: 'bg-[#ECF9F4]/95 dark:bg-[#091513]/95',
 };
 
@@ -644,9 +642,13 @@ export function FocusChallengeView({
 
         <div className="min-w-0 flex-1 text-center">
           <span
-            className={`inline-flex items-center rounded-full px-3 py-0.5 text-[10px] font-extrabold leading-none ${theme.modePill}`}
+            className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-0.5 text-[10.5px] font-extrabold leading-none ${theme.modePill}`}
           >
-            {getSessionModeLabel(activeSession)}
+            {activeSession.inspectionType === 'annual'
+              ? 'ตรวจประจำปี'
+              : activeSession.phase === 'checkin'
+              ? 'รับของคืน'
+              : 'เบิกออกกอง'}
           </span>
           <h2 className="mt-1 truncate text-sm font-extrabold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(12,68,62,0.28)]">
             {activeSession.title}
@@ -1070,9 +1072,9 @@ export function FocusChallengeView({
                     )}
                   </button>
 
-                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (Multi-Unit opens per-unit checklist!) */}
+                  {/* Bottom Full-Width Roomy Action Pill (No Cramped Split Buttons!) */}
                   {editable && (
-                    <div className="mt-2.5 flex items-center gap-1.5 pt-0.5">
+                    <div className="mt-2.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1080,30 +1082,22 @@ export function FocusChallengeView({
                             ? openEditor(item)
                             : setCameraTarget({ mode: 'card', item })
                         }
-                        className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition-transform active:scale-95 ${
+                        className={`flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap transition-transform active:scale-95 ${
                           isVerified
                             ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
                             : 'pogo-btn-pink'
                         }`}
                       >
-                        <Camera size={15} weight="fill" />
+                        <Camera size={16} weight="fill" className="shrink-0" />
                         <span>
                           {isMultiUnit
                             ? isVerified
-                              ? `ครบ ${unitProgress.totalUnits} ตัว`
-                              : `เช็คทีละตัว (${unitProgress.verifiedUnits}/${unitProgress.totalUnits})`
+                              ? `ครบ ${unitProgress.totalUnits} ตัว ✓`
+                              : `ถ่าย ${unitProgress.verifiedUnits}/${unitProgress.totalUnits} ตัว`
                             : isVerified
-                            ? 'มีรูปแล้ว'
+                            ? 'มีรูปแล้ว ✓'
                             : 'ถ่ายยืนยัน'}
                         </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditor(item)}
-                        aria-label={`ระบุ Serial / ชำรุด ${item.name}`}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3FBF7] text-[#187A82] ring-1 ring-emerald-200/80 active:scale-95 dark:bg-zinc-900 dark:text-teal-300 dark:ring-teal-900"
-                      >
-                        <SlidersHorizontal size={16} weight="bold" />
                       </button>
                     </div>
                   )}
@@ -1593,14 +1587,14 @@ export function FocusChallengeView({
                         แยก 1 รูปต่อ 1 ตัว
                       </span>
                     </div>
-                    <div className="subtle-scrollbar max-h-52 space-y-2 overflow-y-auto pr-0.5">
+                    <div className="subtle-scrollbar max-h-64 space-y-2.5 overflow-y-auto px-0.5 py-0.5">
                       {editingUnits.map((u, idx) => {
                         const res = editUnitChecks[u.unitId] ?? { status: 'ok' };
                         const uPhoto = res.photoDataUrl;
                         return (
                           <div
                             key={u.unitId}
-                            className={`space-y-2 rounded-2xl p-2.5 ring-1 transition-colors ${
+                            className={`space-y-2.5 rounded-2xl p-3 ring-1 transition-colors ${
                               res.status === 'damaged'
                                 ? 'bg-pink-50/75 ring-pink-200 dark:bg-pink-950/30 dark:ring-pink-900'
                                 : res.status === 'missing'
@@ -1610,89 +1604,85 @@ export function FocusChallengeView({
                                 : 'bg-[#F4FBF7] ring-emerald-100 dark:bg-teal-950/40 dark:ring-teal-900'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
-                                {/* Per-Unit Photo Preview or Individual Camera Button */}
-                                {res.status !== 'missing' &&
-                                  (uPhoto ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setCameraTarget({
-                                          mode: 'unit',
-                                          item: editingItem,
-                                          unitId: u.unitId,
-                                          unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
-                                        })
-                                      }
-                                      title="แตะเพื่อถ่ายรูปตัวนี้ใหม่"
-                                      className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl ring-2 ring-[#24C49B] active:scale-95"
-                                    >
-                                      <img
-                                        src={uPhoto}
-                                        alt={`ตัวที่ ${idx + 1}`}
-                                        className="h-full w-full object-cover"
-                                      />
-                                      <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#24C49B] text-white">
-                                        <Check size={10} weight="bold" />
-                                      </span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setCameraTarget({
-                                          mode: 'unit',
-                                          item: editingItem,
-                                          unitId: u.unitId,
-                                          unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
-                                        })
-                                      }
-                                      className="pogo-btn-pink flex h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-extrabold active:scale-95"
-                                    >
-                                      <Camera size={14} weight="fill" />
-                                      ถ่าย #{idx + 1}
-                                    </button>
-                                  ))}
-
-                                <div className="min-w-0">
-                                  <div className="truncate text-xs font-extrabold text-[#1E3A3A] dark:text-slate-100">
-                                    ตัวที่ {idx + 1}
-                                  </div>
-                                  <div className="truncate font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                                    {u.serialNumber || u.label}
-                                  </div>
+                            {/* Row 1: Unit Identity + Roomy Photo Action */}
+                            <div className="flex items-center justify-between gap-2.5">
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold text-[#1E3A3A] dark:text-slate-100">
+                                  ตัวที่ {idx + 1}
+                                </div>
+                                <div className="truncate font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                  {u.serialNumber || u.label}
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-1">
-                                {(
-                                  [
-                                    { id: 'ok', label: 'ปกติ' },
-                                    { id: 'damaged', label: 'ชำรุด' },
-                                    { id: 'missing', label: 'หาย' },
-                                  ] as const
-                                ).map((opt) => (
+                              {res.status !== 'missing' &&
+                                (uPhoto ? (
                                   <button
-                                    key={opt.id}
                                     type="button"
                                     onClick={() =>
-                                      handleUnitStatusChange(u.unitId, opt.id)
+                                      setCameraTarget({
+                                        mode: 'unit',
+                                        item: editingItem,
+                                        unitId: u.unitId,
+                                        unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
+                                      })
                                     }
-                                    className={`min-h-[34px] rounded-full px-2.5 text-[11px] font-bold transition-colors active:scale-95 ${
-                                      res.status === opt.id
-                                        ? opt.id === 'ok'
-                                          ? 'bg-[#24C49B] text-white'
-                                          : opt.id === 'damaged'
-                                          ? 'bg-[#E0468F] text-white'
-                                          : 'bg-amber-500 text-white'
-                                        : 'bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700'
-                                    }`}
+                                    className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-full bg-white py-1 pl-1.5 pr-3 text-xs font-extrabold text-[#187A82] ring-1 ring-[#6AD8AE] active:scale-95 dark:bg-zinc-900 dark:text-teal-300"
                                   >
-                                    {opt.label}
+                                    <img
+                                      src={uPhoto}
+                                      alt={`ตัวที่ ${idx + 1}`}
+                                      className="h-8 w-8 rounded-full object-cover"
+                                    />
+                                    <span>ถ่ายใหม่</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCameraTarget({
+                                        mode: 'unit',
+                                        item: editingItem,
+                                        unitId: u.unitId,
+                                        unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
+                                      })
+                                    }
+                                    className="pogo-btn-pink inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold active:scale-95"
+                                  >
+                                    <Camera size={16} weight="fill" />
+                                    ถ่ายรูปตัวที่ {idx + 1}
                                   </button>
                                 ))}
-                              </div>
+                            </div>
+
+                            {/* Row 2: Clean Full-Width 3-Col Status Bar */}
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {(
+                                [
+                                  { id: 'ok', label: 'ปกติ' },
+                                  { id: 'damaged', label: 'ชำรุด' },
+                                  { id: 'missing', label: 'หาย' },
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleUnitStatusChange(u.unitId, opt.id)
+                                  }
+                                  className={`min-h-[38px] rounded-full text-xs font-extrabold transition-colors active:scale-95 ${
+                                    res.status === opt.id
+                                      ? opt.id === 'ok'
+                                        ? 'bg-[#24C49B] text-white'
+                                        : opt.id === 'damaged'
+                                        ? 'bg-[#E0468F] text-white'
+                                        : 'bg-amber-500 text-white'
+                                      : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
                             </div>
 
                             {res.status !== 'ok' && (
@@ -1703,7 +1693,7 @@ export function FocusChallengeView({
                                   handleUnitNoteChange(u.unitId, e.target.value)
                                 }
                                 placeholder={`ระบุอาการ/สาเหตุของตัวที่ ${idx + 1}...`}
-                                className="h-9 w-full rounded-xl bg-white px-3 text-xs text-[#1E3A3A] ring-1 ring-pink-200/80 outline-none focus:ring-[#E0468F] dark:bg-zinc-900 dark:text-white"
+                                className="h-10 w-full rounded-xl bg-white px-3 text-xs text-[#1E3A3A] ring-1 ring-pink-200/80 outline-none focus:ring-[#E0468F] dark:bg-zinc-900 dark:text-white"
                               />
                             )}
                           </div>

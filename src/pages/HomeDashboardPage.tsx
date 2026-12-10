@@ -401,7 +401,7 @@ export function HomeDashboardPage({
             onClick={() => switchMode('event')}
             className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[13px] font-extrabold transition-colors ${
               mode === 'event'
-                ? 'text-[#D97706] dark:text-amber-300'
+                ? 'text-[#0369A1] dark:text-sky-300'
                 : 'text-white/95'
             }`}
           >
@@ -651,11 +651,11 @@ export function HomeDashboardPage({
             slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'
           }`}
         >
-          {/* Dispatch Hub Hero Card */}
+          {/* Dispatch Hub Hero Card — Harmonious Ocean-Cyan GearDex Theme */}
           <section className="pogo-card overflow-hidden p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-[#B45309] ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300">
-                <Truck size={14} weight="fill" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-extrabold text-[#0369A1] ring-1 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800">
+                <Truck size={15} weight="fill" />
                 ระบบเบิกของออกกอง
               </span>
               <span className="text-xs font-bold text-slate-400">
@@ -671,20 +671,20 @@ export function HomeDashboardPage({
             </p>
 
             {/* 3-Step Visual Journey */}
-            <div className="mt-3.5 grid grid-cols-3 gap-1.5 text-center">
+            <div className="mt-3.5 grid grid-cols-3 gap-2 text-center">
               {[
-                { num: '1', label: 'ตั้งวัน & ชื่องาน' },
-                { num: '2', label: 'เลือกของที่ขนไป' },
+                { num: '1', label: 'ตั้งวัน & งาน' },
+                { num: '2', label: 'เลือกของเบิก' },
                 { num: '3', label: 'ขากลับเช็คคืน' },
               ].map((st) => (
                 <div
                   key={st.num}
-                  className="rounded-2xl bg-amber-50/70 px-2 py-2 ring-1 ring-amber-200/70 dark:bg-amber-950/30 dark:ring-amber-900/50"
+                  className="rounded-2xl bg-sky-50/75 px-2 py-2.5 ring-1 ring-sky-200/75 dark:bg-sky-950/30 dark:ring-sky-900/50"
                 >
-                  <div className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-[#EA580C] text-[11px] font-black text-white">
+                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-[#0284C7] text-xs font-black text-white">
                     {st.num}
                   </div>
-                  <div className="mt-1 text-[11px] font-bold text-[#92400E] dark:text-amber-200">
+                  <div className="mt-1.5 text-xs font-bold text-[#0C4A6E] dark:text-sky-200">
                     {st.label}
                   </div>
                 </div>
@@ -695,7 +695,7 @@ export function HomeDashboardPage({
               <button
                 type="button"
                 onClick={() => setEventPickerOpen(true)}
-                className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(234,88,12,0.3)] transition-transform active:scale-[0.98]"
+                className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0369A1] text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(3,105,161,0.28)] transition-transform active:scale-[0.98]"
               >
                 <Plus size={20} weight="bold" />
                 สร้างใบเบิกออกกองใหม่
@@ -705,7 +705,7 @@ export function HomeDashboardPage({
 
           {/* Active In-Progress Shoot Jobs (Check-Out OR Check-In) */}
           {activeEventRounds.length > 0 && (
-            <section className="space-y-2.5">
+            <section className="space-y-3">
               <div className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 งานที่กำลังเช็คอยู่ ({activeEventRounds.length})
               </div>
@@ -715,54 +715,55 @@ export function HomeDashboardPage({
                 return (
                   <div
                     key={job.id}
-                    className={`pogo-card space-y-3 p-4 ring-2 ${
+                    className={`pogo-card space-y-3.5 p-4 ring-2 ${
                       isReturn
                         ? 'ring-[#10B981]/80'
-                        : 'ring-[#F59E0B]/80'
+                        : 'ring-[#0EA5E9]/80'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap ${
                             isReturn
                               ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-amber-50 text-[#B45309] ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-sky-50 text-[#0369A1] ring-1 ring-sky-200 dark:bg-sky-950/60 dark:text-sky-300'
                           }`}
                         >
                           {isReturn ? (
-                            <ArrowUUpLeft size={13} weight="bold" />
+                            <ArrowUUpLeft size={14} weight="bold" />
                           ) : (
-                            <Truck size={13} weight="fill" />
+                            <Truck size={14} weight="fill" />
                           )}
                           {isReturn ? 'ขากลับ · รับของคืน' : 'ขาออก · กำลังจัดของ'}
                         </span>
-                        <h3 className="mt-1.5 text-base font-extrabold text-[#1E3A3A] dark:text-white">
-                          {job.title}
-                        </h3>
-                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarBlank size={13} />
-                            {job.shootDate}
-                          </span>
-                          <span>·</span>
-                          <span className="font-bold text-[#187A82] dark:text-teal-300">
-                            เบิก {jobStats.totalItems} รายการ
-                          </span>
-                        </div>
+
+                        {canDoInspect && (
+                          <DatePickerField
+                            variant="pill"
+                            value={job.shootDate}
+                            onChange={(nextDate) =>
+                              updateSessionDate(job.id, nextDate)
+                            }
+                            sheetTitle="เปลี่ยนวันที่งานออกกอง"
+                            ariaLabel="เปลี่ยนวันที่งานออกกอง"
+                          />
+                        )}
                       </div>
 
-                      {canDoInspect && (
-                        <DatePickerField
-                          variant="pill"
-                          value={job.shootDate}
-                          onChange={(nextDate) =>
-                            updateSessionDate(job.id, nextDate)
-                          }
-                          sheetTitle="เปลี่ยนวันที่งานออกกอง"
-                          ariaLabel="เปลี่ยนวันที่งานออกกอง"
-                        />
-                      )}
+                      <h3 className="truncate text-base font-extrabold text-[#1E3A3A] dark:text-white">
+                        {job.title}
+                      </h3>
+                      <div className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <CalendarBlank size={14} />
+                          {job.shootDate}
+                        </span>
+                        <span>·</span>
+                        <span className="font-bold text-[#0369A1] dark:text-sky-300">
+                          เบิก {jobStats.totalItems} รายการ
+                        </span>
+                      </div>
                     </div>
 
                     {/* Progress Bar */}
@@ -771,7 +772,7 @@ export function HomeDashboardPage({
                         <span className="text-slate-600 dark:text-slate-300">
                           ความคืบหน้า
                         </span>
-                        <span className="tabular-nums text-[#187A82] dark:text-teal-300">
+                        <span className="tabular-nums text-[#0369A1] dark:text-sky-300">
                           {jobStats.checkedCount}/{jobStats.totalItems} รายการ (
                           {jobStats.progressPercent}%)
                         </span>
@@ -781,7 +782,7 @@ export function HomeDashboardPage({
                           className={`h-full rounded-full transition-all duration-500 ${
                             isReturn
                               ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
-                              : 'bg-gradient-to-r from-[#FBBF24] to-[#EA580C]'
+                              : 'bg-gradient-to-r from-[#38BDF8] to-[#0284C7]'
                           }`}
                           style={{ width: `${jobStats.progressPercent}%` }}
                         />
@@ -789,20 +790,20 @@ export function HomeDashboardPage({
                     </div>
 
                     {/* Comfortable 48px+ Action Buttons */}
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       <button
                         type="button"
                         onClick={() => handleResumeEventRound(job)}
-                        className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full text-sm font-extrabold text-white shadow-sm transition-transform active:scale-[0.98] ${
+                        className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold text-white shadow-sm transition-transform active:scale-[0.98] ${
                           isReturn
                             ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
-                            : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C]'
+                            : 'bg-gradient-to-r from-[#0EA5E9] to-[#0369A1]'
                         }`}
                       >
-                        <Play size={17} weight="fill" />
+                        <Play size={18} weight="fill" />
                         {isReturn
-                          ? `เช็ครับของคืนต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`
-                          : `เช็คของขาออกต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`}
+                          ? `เช็ครับคืนต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`
+                          : `เช็คขาออกต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`}
                       </button>
 
                       {canDoInspect &&
@@ -810,21 +811,21 @@ export function HomeDashboardPage({
                           <button
                             type="button"
                             onClick={() => setConfirmCancelId(job.id)}
-                            className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-rose-50/80 text-xs font-bold text-[#C82874] ring-1 ring-pink-200/80 active:scale-[0.98] dark:bg-pink-950/30 dark:text-pink-300 dark:ring-pink-900/60"
+                            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-rose-50/80 text-[13px] font-bold text-[#C82874] ring-1 ring-pink-200/80 active:scale-[0.98] dark:bg-pink-950/30 dark:text-pink-300 dark:ring-pink-900/60"
                           >
-                            <Trash size={15} weight="bold" />
+                            <Trash size={16} weight="bold" />
                             ยกเลิกงานนี้
                           </button>
                         ) : (
-                          <div className="space-y-2 rounded-2xl bg-pink-50 p-3 text-center ring-1 ring-pink-200 dark:bg-pink-950/40 dark:ring-pink-900">
+                          <div className="space-y-2.5 rounded-2xl bg-pink-50 p-3.5 text-center ring-1 ring-pink-200 dark:bg-pink-950/40 dark:ring-pink-900">
                             <p className="text-xs font-bold text-[#C82874] dark:text-pink-200">
                               ยืนยันยกเลิกงาน &quot;{job.title}&quot;?
                             </p>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-2 gap-2.5">
                               <button
                                 type="button"
                                 onClick={() => setConfirmCancelId(null)}
-                                className="min-h-[42px] rounded-full bg-white text-xs font-bold text-slate-600 ring-1 ring-slate-200 active:scale-95"
+                                className="min-h-[44px] rounded-full bg-white text-xs font-bold text-slate-600 ring-1 ring-slate-200 active:scale-95"
                               >
                                 เก็บไว้ต่อ
                               </button>
@@ -834,7 +835,7 @@ export function HomeDashboardPage({
                                   cancelSession(job.id);
                                   setConfirmCancelId(null);
                                 }}
-                                className="min-h-[42px] rounded-full bg-[#E0468F] text-xs font-extrabold text-white active:scale-95"
+                                className="min-h-[44px] rounded-full bg-[#E0468F] text-xs font-extrabold text-white active:scale-95"
                               >
                                 ยืนยันลบออก
                               </button>
