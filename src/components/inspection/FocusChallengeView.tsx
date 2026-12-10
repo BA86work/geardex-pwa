@@ -38,7 +38,7 @@ import {
 } from '../../utils/inspection';
 import {
   calculateItemBalance,
-  getEquipmentUnits,
+  getSessionUnitsForItem,
   getTargetQtyForSession,
   getUnitPhotoProgress,
   summarizeUnitChecks,
@@ -185,8 +185,17 @@ export function FocusChallengeView({
       activeSession,
       linkedCheckout
     );
-    return getUnitPhotoProgress(item, targetQty, activeSession.entries[itemId])
-      .allVerified;
+    const sessionUnits = getSessionUnitsForItem(
+      item,
+      activeSession,
+      linkedCheckout
+    );
+    return getUnitPhotoProgress(
+      item,
+      targetQty,
+      activeSession.entries[itemId],
+      sessionUnits
+    ).allVerified;
   };
 
   const totalVerifiedCount = useMemo(
@@ -346,8 +355,8 @@ export function FocusChallengeView({
       damagedQty: initialDamaged,
     });
 
-    // Hydrate per-unit serial checks
-    const units = getEquipmentUnits(item, targetQty);
+    // Hydrate per-unit serial checks (respecting exact units selected for this shoot!)
+    const units = getSessionUnitsForItem(item, activeSession, linkedCheckout);
     const initialUnits: Record<string, UnitCheckResult> = {};
     if (entry?.unitChecks) {
       units.forEach((u) => {
@@ -389,8 +398,10 @@ export function FocusChallengeView({
 
   const editingUnits = useMemo(
     () =>
-      editingItem ? getEquipmentUnits(editingItem, editingTargetQty) : [],
-    [editingItem, editingTargetQty]
+      editingItem
+        ? getSessionUnitsForItem(editingItem, activeSession, linkedCheckout)
+        : [],
+    [editingItem, activeSession, linkedCheckout]
   );
 
   const editingBalance = calculateItemBalance({
@@ -500,7 +511,7 @@ export function FocusChallengeView({
       activeSession,
       linkedCheckout
     );
-    const units = getEquipmentUnits(item, targetQty);
+    const units = getSessionUnitsForItem(item, activeSession, linkedCheckout);
     if (units.length > 1) {
       const existing = activeSession.entries[item.id];
       const nextChecks: Record<string, UnitCheckResult> = {
@@ -884,7 +895,17 @@ export function FocusChallengeView({
                 activeSession,
                 linkedCheckout
               );
-              const unitProgress = getUnitPhotoProgress(item, targetQty, entry);
+              const units = getSessionUnitsForItem(
+                item,
+                activeSession,
+                linkedCheckout
+              );
+              const unitProgress = getUnitPhotoProgress(
+                item,
+                targetQty,
+                entry,
+                units
+              );
               const isMultiUnit = unitProgress.totalUnits > 1;
               const isVerified = unitProgress.allVerified;
               const isOk = status === 'ok' && isVerified;
@@ -895,7 +916,6 @@ export function FocusChallengeView({
               const damagedQty = entry?.damagedQty ?? 0;
               const missingQty = Math.max(0, targetQty - foundQty);
               const brand = detectBrand(item.name);
-              const units = getEquipmentUnits(item, targetQty);
               const unitSummary =
                 units.length > 1 && entry?.unitChecks
                   ? summarizeUnitChecks(units, entry.unitChecks).issueSummary
@@ -1008,6 +1028,12 @@ export function FocusChallengeView({
 
                     {/* Multi-unit Serial Dots + Clear Status Summary */}
                     <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10.5px]">
+                      {units.length === 1 &&
+                        activeSession.includedUnitIds?.[item.id]?.length === 1 && (
+                          <span className="rounded-full bg-[#EEF9F2] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#187A82] dark:bg-teal-950/60 dark:text-teal-300">
+                            {units[0].serialNumber || units[0].label}
+                          </span>
+                        )}
                       {units.length > 1 && (
                         <div className="flex items-center gap-0.5">
                           {units.slice(0, 6).map((u, idx) => {
