@@ -1,0 +1,440 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Additive safe-area utilities so base padding is never zeroed out */
+.pt-safe-header {
+  padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
+}
+
+.pb-safe-dock {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.pb-safe-sheet {
+  padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-toast {
+  animation: fade-pop 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Directional workspace transitions so users immediately perceive mode switches */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-right {
+  animation: slide-in-right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-slide-left {
+  animation: slide-in-left 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-down {
+  animation: fade-slide-down 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tactile minimal gimmicks on mode switch */
+@keyframes truck-go {
+  0% {
+    transform: translateX(-5px);
+  }
+  55% {
+    transform: translateX(4px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes truck-return {
+  0% {
+    transform: translateX(5px);
+  }
+  55% {
+    transform: translateX(-3px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes icon-nod {
+  0% {
+    transform: rotate(-8deg) scale(0.92);
+  }
+  55% {
+    transform: rotate(5deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes ring-ping {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+.animate-truck-go {
+  animation: truck-go 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-truck-return {
+  animation: truck-return 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-icon-nod {
+  animation: icon-nod 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-ring-ping {
+  animation: ring-ping 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Gamified Focus Card Deal & Stage Clear Animations */
+@keyframes card-deal {
+  0% {
+    opacity: 0;
+    transform: translateX(22px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes stage-celebrate {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-card-deal {
+  animation: card-deal 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-stage-celebrate {
+  animation: stage-celebrate 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(231, 229, 228, 0.7) 25%,
+    rgba(245, 245, 244, 0.95) 50%,
+    rgba(231, 229, 228, 0.7) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(39, 39, 42, 0.7) 25%,
+    rgba(63, 63, 70, 0.85) 50%,
+    rgba(39, 39, 42, 0.7) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Subtle visible scrollbar for bounded scrollable sections */
+.subtle-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 113, 108, 0.45) transparent;
+}
+.subtle-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.subtle-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.subtle-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 113, 108, 0.42);
+  border-radius: 9999px;
+}
+.dark .subtle-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.4);
+}
+
+/* Pokémon GO Inspired Theme Utilities */
+.pogo-btn-primary {
+  background: linear-gradient(90deg, #a2e483 0%, #24c49b 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(36, 196, 155, 0.34);
+}
+
+.pogo-btn-pink {
+  background: linear-gradient(90deg, #f06cb0 0%, #e0468f 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(224, 70, 143, 0.3);
+}
+
+.pogo-orb {
+  background: radial-gradient(circle at 35% 30%, #2aa8a8 0%, #177880 100%);
+  box-shadow: 0 6px 18px rgba(23, 120, 128, 0.38), inset 0 0 0 3px rgba(255, 255, 255, 0.72);
+}
+
+.pogo-card {
+  background-color: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 10px 30px rgba(22, 101, 95, 0.08);
+  border: 1px solid rgba(167, 232, 200, 0.55);
+}
+
+.dark .pogo-card {
+  background-color: #141d1c;
+  border-color: rgba(45, 106, 98, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.pogo-row {
+  background-color: #eef9f2;
+  border-radius: 9999px;
+}
+
+.dark .pogo-row {
+  background-color: rgba(36, 196, 155, 0.12);
+}
+
+/* GearDex Teal/Mint Theme for react-day-picker */
+.gearcheck-rdp .rdp-root {
+  --rdp-accent-color: #187a82;
+  --rdp-accent-background-color: #eef9f2;
+  --rdp-today-color: #24c49b;
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-border-radius: 12px;
+  --rdp-selected-border: 0px solid transparent;
+  --rdp-nav_button-height: 34px;
+  --rdp-nav_button-width: 34px;
+  --rdp-nav-height: 38px;
+  font-size: 0.8125rem;
+}
+
+.dark .gearcheck-rdp .rdp-root {
+  --rdp-accent-color: #f5f5f4;
+  --rdp-accent-background-color: #27272a;
+  --rdp-today-color: #34d399;
+}
+
+.gearcheck-rdp .rdp-month_caption {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1c1917;
+  padding-inline: 0.25rem;
+}
+
+.dark .gearcheck-rdp .rdp-month_caption {
+  color: #f5f5f4;
+}
+
+.gearcheck-rdp .rdp-weekday {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #78716c;
+  opacity: 1;
+}
+
+.gearcheck-rdp .rdp-day_button {
+  margin: auto;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.gearcheck-rdp .rdp-day_button:hover {
+  background-color: rgba(28, 25, 23, 0.08);
+}
+
+.dark .gearcheck-rdp .rdp-day_button:hover {
+  background-color: rgba(245, 245, 244, 0.12);
+}
+
+.gearcheck-rdp .rdp-selected .rdp-day_button {
+  background: linear-gradient(135deg, #8ce08a 0%, #24c49b 100%);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.dark .gearcheck-rdp .rdp-selected .rdp-day_button {
+  background: linear-gradient(135deg, #24c49b 0%, #187a82 100%);
+  color: #ffffff;
+}
+
+.gearcheck-rdp .rdp-today:not(.rdp-selected) .rdp-day_button {
+  color: #059669;
+  font-weight: 700;
+  background-color: rgba(5, 150, 105, 0.1);
+}
+
+.dark .gearcheck-rdp .rdp-today:not(.rdp-selected) .rdp-day_button {
+  color: #34d399;
+  background-color: rgba(52, 211, 153, 0.14);
+}
+
+.gearcheck-rdp .rdp-outside {
+  opacity: 0.35;
+}
+
+.gearcheck-rdp .rdp-button_previous,
+.gearcheck-rdp .rdp-button_next {
+  border-radius: 10px;
+  background-color: #ffffff;
+  border: 1px solid #e7e5e4;
+}
+
+.dark .gearcheck-rdp .rdp-button_previous,
+.dark .gearcheck-rdp .rdp-button_next {
+  background-color: #27272a;
+  border-color: #3f3f46;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,137 @@
+import {
+  EquipmentItem,
+  EquipmentUnit,
+  InspectionItemStatus,
+  InspectionSession,
+  UnitCheckResult,
+} from '../types/inventory';
+
+export interface ItemBalance {
+  expectedQty: number;
+  foundQty: number;
+  damagedQty: number;
+  usableQty: number;
+  missingQty: number;
+  derivedStatus: Exclude<InspectionItemStatus, 'pending'>;
+}
+
+/**
+ * Core Inventory Accounting Equation:
+ *   expectedQty = usableQty + damagedQty + missingQty  (when foundQty <= expectedQty)
+ * Constraints:
+ *   - foundQty >= 0
+ *   - 0 <= damagedQty <= foundQty
+ */
+export function calculateItemBalance(params: {
+  expectedQty: number;
+  foundQty: number;
+  damagedQty: number;
+}): ItemBalance {
+  const expectedQty = Math.max(0, Math.floor(params.expectedQty));
+  const foundQty = Math.max(0, Math.floor(params.foundQty));
+  const damagedQty = Math.min(Math.max(0, Math.floor(params.damagedQty)), foundQty);
+  const usableQty = Math.max(0, foundQty - damagedQty);
+  const missingQty = Math.max(0, expectedQty - foundQty);
+
+  let derivedStatus: Exclude<InspectionItemStatus, 'pending'> = 'ok';
+  if (damagedQty > 0) {
+    derivedStatus = 'damaged';
+  } else if (foundQty < expectedQty) {
+    derivedStatus = 'partial';
+  }
+
+  return {
+    expectedQty,
+    foundQty,
+    damagedQty,
+    usableQty,
+    missingQty,
+    derivedStatus,
+  };
+}
+
+/**
+ * Target quantity for a given session:
+ * - Annual audit: full expectedQty (including known damaged units so everything is audited)
+ * - Event check-out: usable stock only (expectedQty - defaultDamagedQty - missingQty)
+ * - Event check-in: what was actually taken out in the linked check-out (if available), otherwise usable stock
+ */
+export function getTargetQtyForSession(
+  item: EquipmentItem,
+  session: InspectionSession,
+  linkedCheckout?: InspectionSession
+): number {
+  if (session.inspectionType === 'annual') {
+    return item.expectedQty;
+  }
+  if (session.phase === 'checkin' && linkedCheckout) {
+    const outEntry = linkedCheckout.entries[item.id];
+    if (outEntry) {
+      return Math.max(0, outEntry.foundQty);
+    }
+  }
+  const missing = item.missingQty ?? 0;
+  return Math.max(0, item.expectedQty - item.defaultDamagedQty - missing);
+}
+
+/**
+ * Returns deterministic per-unit serial tracking records for an item.
+ * Always aligns count to `targetQty` (or `item.expectedQty`) and preserves any saved serial numbers.
+ */
+export function getEquipmentUnits(
+  item: EquipmentItem,
+  count?: number
+): EquipmentUnit[] {
+  const total = Math.max(1, Math.floor(count ?? item.expectedQty));
+  const saved = item.units ?? [];
+  const list: EquipmentUnit[] = [];
+  for (let i = 0; i < total; i++) {
+    const existing = saved[i];
+    list.push({
+      unitId: existing?.unitId || `${item.id}-u${i + 1}`,
+      label: existing?.label || `ตัวที่ ${i + 1}`,
+      serialNumber: existing?.serialNumber || `${item.qrCode}-${i + 1}`,
+    });
+  }
+  return list;
+}
+
+/**
+ * Computes foundQty, damagedQty, missingQty and concise Thai issue summary from per-unit checks.
+ */
+export function summarizeUnitChecks(
+  units: EquipmentUnit[],
+  checks: Record<string, UnitCheckResult>
+): {
+  foundQty: number;
+  damagedQty: number;
+  missingQty: number;
+  issueSummary: string;
+} {
+  let foundQty = 0;
+  let damagedQty = 0;
+  let missingQty = 0;
+  const parts: string[] = [];
+
+  units.forEach((u, idx) => {
+    const res = checks[u.unitId] ?? { status: 'ok' };
+    const sn = u.serialNumber ? ` (${u.serialNumber})` : '';
+    if (res.status === 'missing') {
+      missingQty += 1;
+      parts.push(`#${idx + 1}${sn} หาย${res.note ? `: ${res.note}` : ''}`);
+    } else if (res.status === 'damaged') {
+      foundQty += 1;
+      damagedQty += 1;
+      parts.push(`#${idx + 1}${sn} ชำรุด${res.note ? `: ${res.note}` : ''}`);
+    } else {
+      foundQty += 1;
+    }
+  });
+
+  return {
+    foundQty,
+    damagedQty,
+    missingQty,
+    issueSummary: parts.join(' · '),
+  };
+}
