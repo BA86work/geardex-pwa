@@ -17,6 +17,7 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { ScrollSection } from '../ui/ScrollSection';
 import { DatePickerField } from '../ui/DatePickerField';
 import { GearImage } from '../ui/GearImage';
+import { getEquipmentUnits } from '../../utils/inventoryMath';
 
 interface EventGearPickerSheetProps {
   open: boolean;
@@ -26,6 +27,7 @@ interface EventGearPickerSheetProps {
     title: string;
     shootDate: string;
     includedEquipmentIds: string[];
+    includedUnitIds?: Record<string, string[]>;
   }) => void;
 }
 
@@ -93,6 +95,9 @@ export function EventGearPickerSheet({
   );
   const [preset, setPreset] = useState<PresetId>('custom');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedUnitIds, setSelectedUnitIds] = useState<
+    Record<string, string[]>
+  >({});
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'all' | EquipmentCategory>('all');
 
@@ -103,6 +108,7 @@ export function EventGearPickerSheet({
       setShootDate(new Date().toISOString().slice(0, 10));
       setPreset('custom');
       setSelectedIds([]);
+      setSelectedUnitIds({});
       setSearch('');
       setCatFilter('all');
     }
@@ -113,18 +119,66 @@ export function EventGearPickerSheet({
     const meta = PRESETS.find((p) => p.id === id);
     if (!meta || meta.categories.length === 0) {
       setSelectedIds([]);
+      setSelectedUnitIds({});
       return;
     }
-    const ids = activeItems
-      .filter((item) => meta.categories.includes(item.category))
-      .map((item) => item.id);
-    setSelectedIds(ids);
+    const matched = activeItems.filter((item) =>
+      meta.categories.includes(item.category)
+    );
+    setSelectedIds(matched.map((item) => item.id));
+    const unitMap: Record<string, string[]> = {};
+    for (const item of matched) {
+      const units = getEquipmentUnits(item, item.expectedQty);
+      if (units.length > 1) {
+        unitMap[item.id] = units.map((u) => u.unitId);
+      }
+    }
+    setSelectedUnitIds(unitMap);
   };
 
-  const toggleItem = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+  const toggleItem = (item: EquipmentItem) => {
+    const isSelected = selectedIds.includes(item.id);
+    if (isSelected) {
+      setSelectedIds((prev) => prev.filter((x) => x !== item.id));
+      setSelectedUnitIds((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => [...prev, item.id]);
+      const units = getEquipmentUnits(item, item.expectedQty);
+      if (units.length > 1) {
+        setSelectedUnitIds((prev) => ({
+          ...prev,
+          [item.id]: units.map((u) => u.unitId),
+        }));
+      }
+    }
+  };
+
+  const toggleUnit = (item: EquipmentItem, unitId: string) => {
+    const current = selectedUnitIds[item.id] ?? [];
+    const exists = current.includes(unitId);
+    if (exists) {
+      const next = current.filter((id) => id !== unitId);
+      if (next.length === 0) {
+        // Deselecting the last unit deselects the whole item
+        setSelectedIds((prev) => prev.filter((x) => x !== item.id));
+        setSelectedUnitIds((prev) => {
+          const copy = { ...prev };
+          delete copy[item.id];
+          return copy;
+        });
+      } else {
+        setSelectedUnitIds((prev) => ({ ...prev, [item.id]: next }));
+      }
+    } else {
+      setSelectedUnitIds((prev) => ({
+        ...prev,
+        [item.id]: [...current, unitId],
+      }));
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -145,6 +199,7 @@ export function EventGearPickerSheet({
       title: finalTitle,
       shootDate,
       includedEquipmentIds: selectedIds,
+      includedUnitIds: selectedUnitIds,
     });
     onClose();
   };
@@ -329,7 +384,10 @@ export function EventGearPickerSheet({
                 {selectedIds.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setSelectedIds([])}
+                    onClick={() => {
+                      setSelectedIds([]);
+                      setSelectedUnitIds({});
+                    }}
                     className="min-h-[32px] rounded-full bg-white px-3 text-xs font-bold text-slate-500 ring-1 ring-emerald-200 active:scale-95"
                   >
                     ล้างที่เลือก
@@ -341,6 +399,9 @@ export function EventGearPickerSheet({
             <div className="space-y-2">
               {filteredItems.map((item) => {
                 const checked = selectedIds.includes(item.id);
+                const units = getEquipmentUnits(item, item.expectedQty);
+                const isMulti = units.length > 1;
+                const pickedUnits = selectedUnitIds[item.id] ?? [];
                 const usable = Math.max(
                   0,
                   item.expectedQty -
@@ -348,46 +409,90 @@ export function EventGearPickerSheet({
                     (item.missingQty ?? 0)
                 );
                 return (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={() => toggleItem(item.id)}
-                    className={`flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left transition-all active:scale-[0.99] ${
+                    className={`rounded-2xl transition-all ${
                       checked
                         ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
                         : 'bg-white ring-1 ring-emerald-100/90 dark:bg-zinc-900 dark:ring-zinc-700'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
-                          checked
-                            ? 'border-[#24C49B] bg-[#24C49B] text-white'
-                            : 'border-emerald-300 bg-white dark:border-zinc-600 dark:bg-zinc-800'
-                        }`}
-                      >
-                        {checked && <Check size={14} weight="bold" />}
-                      </span>
-                      <GearImage item={item} size="sm" className="shrink-0" />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-[#1E3A3A] dark:text-white">
-                          {item.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          พร้อมใช้{' '}
-                          <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
-                            {usable} ชิ้น
-                          </strong>
-                          {item.defaultDamagedQty > 0 && (
-                            <span className="text-[#E0468F]">
-                              {' '}
-                              · ชำรุด {item.defaultDamagedQty}
-                            </span>
-                          )}
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(item)}
+                      className="flex min-h-[54px] w-full items-center justify-between gap-2.5 px-3 py-2 text-left active:scale-[0.99]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
+                            checked
+                              ? 'border-[#24C49B] bg-[#24C49B] text-white'
+                              : 'border-emerald-300 bg-white dark:border-zinc-600 dark:bg-zinc-800'
+                          }`}
+                        >
+                          {checked && <Check size={14} weight="bold" />}
+                        </span>
+                        <GearImage item={item} size="sm" className="shrink-0" />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-[#1E3A3A] dark:text-white">
+                            {item.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {checked && isMulti ? (
+                              <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
+                                เบิก {pickedUnits.length}/{units.length} ตัว
+                              </strong>
+                            ) : (
+                              <>
+                                พร้อมใช้{' '}
+                                <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
+                                  {usable} ชิ้น
+                                </strong>
+                              </>
+                            )}
+                            {item.defaultDamagedQty > 0 && (
+                              <span className="text-[#E0468F]">
+                                {' '}
+                                · ชำรุด {item.defaultDamagedQty}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </button>
+                    </button>
+
+                    {/* Per-Unit Serial Picker (when multi-unit item is checked!) */}
+                    {checked && isMulti && (
+                      <div className="border-t border-emerald-200/70 px-3 pb-2.5 pt-2 dark:border-teal-900/60">
+                        <div className="mb-1.5 text-[10.5px] font-bold text-[#187A82] dark:text-teal-300">
+                          เลือกตัวที่จะเบิกออก (แตะเพื่อเลือก/เอาออก):
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {units.map((u, idx) => {
+                            const unitPicked = pickedUnits.includes(u.unitId);
+                            return (
+                              <button
+                                key={u.unitId}
+                                type="button"
+                                onClick={() => toggleUnit(item, u.unitId)}
+                                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-extrabold transition-all active:scale-95 ${
+                                  unitPicked
+                                    ? 'bg-[#187A82] text-white shadow-2xs dark:bg-[#24C49B] dark:text-[#082420]'
+                                    : 'bg-white text-slate-500 ring-1 ring-emerald-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700'
+                                }`}
+                              >
+                                {unitPicked && <Check size={11} weight="bold" />}
+                                <span>ตัวที่ {idx + 1}</span>
+                                <span className="font-mono text-[10px] opacity-80">
+                                  ({u.serialNumber || u.label})
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>

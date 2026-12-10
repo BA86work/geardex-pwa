@@ -204,6 +204,7 @@ export function HomeDashboardPage({
     title: string;
     shootDate: string;
     includedEquipmentIds: string[];
+    includedUnitIds?: Record<string, string[]>;
   }) => {
     onEventPhaseChange('checkout');
     startNewSession({
@@ -212,6 +213,7 @@ export function HomeDashboardPage({
       inspectionType: 'event',
       phase: 'checkout',
       includedEquipmentIds: params.includedEquipmentIds,
+      includedUnitIds: params.includedUnitIds,
     });
     onStartFocus();
   };

@@ -142,6 +142,7 @@ export function createSessionFromEquipment(params: {
   equipment: EquipmentItem[];
   linkedCheckoutId?: string;
   includedEquipmentIds?: string[];
+  includedUnitIds?: Record<string, string[]>;
   prefillBaselineDamage?: boolean;
 }): InspectionSession {
   const active = params.equipment.filter((e) => e.active);
@@ -153,10 +154,14 @@ export function createSessionFromEquipment(params: {
   const entries: Record<string, InspectionEntry> = {};
 
   for (const item of scoped) {
-    const usableQty = Math.max(
-      0,
-      item.expectedQty - item.defaultDamagedQty - (item.missingQty ?? 0)
-    );
+    const selectedUnitCount = params.includedUnitIds?.[item.id]?.length;
+    const usableQty =
+      selectedUnitCount && selectedUnitCount > 0
+        ? selectedUnitCount
+        : Math.max(
+            0,
+            item.expectedQty - item.defaultDamagedQty - (item.missingQty ?? 0)
+          );
 
     if (params.prefillBaselineDamage && item.defaultDamagedQty > 0) {
       entries[item.id] = {
@@ -206,6 +211,12 @@ export function createSessionFromEquipment(params: {
       params.includedEquipmentIds &&
       params.includedEquipmentIds.length > 0
         ? params.includedEquipmentIds
+        : undefined,
+    includedUnitIds:
+      params.inspectionType === 'event' &&
+      params.includedUnitIds &&
+      Object.keys(params.includedUnitIds).length > 0
+        ? params.includedUnitIds
         : undefined,
     entries,
     extraOrders: [],

@@ -16,6 +16,7 @@ import {
 import {
   calculateItemBalance,
   getEquipmentUnits,
+  getSessionUnitsForItem,
   getTargetQtyForSession,
   getUnitPhotoProgress,
   summarizeUnitChecks,
@@ -247,5 +248,40 @@ describe('Inventory Accounting & Auto-Calculation Engine', () => {
     });
     expect(fullProgress.verifiedUnits).toBe(2);
     expect(fullProgress.allVerified).toBe(true);
+  });
+
+  it('tracks ONLY the specific serial unit picked for Event Dispatch through Check-Out and Check-In', () => {
+    const a7iv = SEED_EQUIPMENT.find((e) => e.itemNo === 1)!; // 2 units: eq-01-u1, eq-01-u2
+    const checkout = createSessionFromEquipment({
+      title: 'งานรับปริญญา',
+      shootDate: '2026-12-10',
+      inspectionType: 'event',
+      phase: 'checkout',
+      createdBy: 'Admin',
+      equipment: SEED_EQUIPMENT,
+      includedEquipmentIds: [a7iv.id],
+      includedUnitIds: { [a7iv.id]: ['eq-01-u2'] },
+    });
+
+    expect(getTargetQtyForSession(a7iv, checkout)).toBe(1);
+    const outUnits = getSessionUnitsForItem(a7iv, checkout);
+    expect(outUnits).toHaveLength(1);
+    expect(outUnits[0].serialNumber).toBe('GC-001-2');
+
+    // Return Check-In inherits exact same unit #2
+    const checkin = createSessionFromEquipment({
+      title: 'ตรวจรับคืน: งานรับปริญญา',
+      shootDate: '2026-12-11',
+      inspectionType: 'event',
+      phase: 'checkin',
+      linkedCheckoutId: checkout.id,
+      includedEquipmentIds: checkout.includedEquipmentIds,
+      includedUnitIds: checkout.includedUnitIds,
+      createdBy: 'Admin',
+      equipment: SEED_EQUIPMENT,
+    });
+    const inUnits = getSessionUnitsForItem(a7iv, checkin, checkout);
+    expect(inUnits).toHaveLength(1);
+    expect(inUnits[0].serialNumber).toBe('GC-001-2');
   });
 });

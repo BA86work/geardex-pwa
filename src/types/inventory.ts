@@ -135,6 +135,8 @@ export interface InspectionSession {
   linkedCheckoutId?: string;
   /** Optional subset of equipment IDs for event dispatch; omitted means all active equipment */
   includedEquipmentIds?: string[];
+  /** Optional per-item list of specific unitIds selected for event dispatch (e.g. only Unit #2 of Sony A7 IV) */
+  includedUnitIds?: Record<string, string[]>;
   entries: Record<string, InspectionEntry>;
   extraOrders: ExtraOrderItem[];
   signOffs: InspectorSignOff[];

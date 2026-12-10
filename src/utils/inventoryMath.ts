@@ -65,6 +65,14 @@ export function getTargetQtyForSession(
   if (session.inspectionType === 'annual') {
     return item.expectedQty;
   }
+  const unitFilter =
+    session.includedUnitIds?.[item.id] ??
+    (session.phase === 'checkin'
+      ? linkedCheckout?.includedUnitIds?.[item.id]
+      : undefined);
+  if (unitFilter && unitFilter.length > 0) {
+    return unitFilter.length;
+  }
   if (session.phase === 'checkin' && linkedCheckout) {
     const outEntry = linkedCheckout.entries[item.id];
     if (outEntry) {
@@ -73,6 +81,31 @@ export function getTargetQtyForSession(
   }
   const missing = item.missingQty ?? 0;
   return Math.max(0, item.expectedQty - item.defaultDamagedQty - missing);
+}
+
+/**
+ * Returns the exact list of EquipmentUnit records for a session.
+ * Respects `session.includedUnitIds` (or `linkedCheckout.includedUnitIds` on Check-In)
+ * so if only Unit #2 of a 2-unit item was picked, ONLY Unit #2 is tracked & checked!
+ */
+export function getSessionUnitsForItem(
+  item: EquipmentItem,
+  session: InspectionSession,
+  linkedCheckout?: InspectionSession
+): EquipmentUnit[] {
+  const unitFilter =
+    session.includedUnitIds?.[item.id] ??
+    (session.phase === 'checkin'
+      ? linkedCheckout?.includedUnitIds?.[item.id]
+      : undefined);
+  if (unitFilter && unitFilter.length > 0) {
+    const allUnits = getEquipmentUnits(item, item.expectedQty);
+    const filterSet = new Set(unitFilter);
+    const matched = allUnits.filter((u) => filterSet.has(u.unitId));
+    if (matched.length > 0) return matched;
+  }
+  const targetQty = getTargetQtyForSession(item, session, linkedCheckout);
+  return getEquipmentUnits(item, targetQty);
 }
 
 /**
@@ -146,9 +179,10 @@ export function summarizeUnitChecks(
 export function getUnitPhotoProgress(
   item: EquipmentItem,
   targetQty: number,
-  entry?: InspectionEntry
+  entry?: InspectionEntry,
+  unitsOverride?: EquipmentUnit[]
 ): { verifiedUnits: number; totalUnits: number; allVerified: boolean } {
-  const units = getEquipmentUnits(item, targetQty);
+  const units = unitsOverride ?? getEquipmentUnits(item, targetQty);
   if (units.length <= 1) {
     const ok = Boolean(
       entry &&

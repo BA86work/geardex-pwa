@@ -180,6 +180,7 @@ interface AppContextValue {
     phase: SessionPhase;
     linkedCheckoutId?: string;
     includedEquipmentIds?: string[];
+    includedUnitIds?: Record<string, string[]>;
   }) => void;
   startCheckinFromSession: (checkoutSessionId: string, shootDate?: string) => void;
   cancelSession: (sessionId: string) => void;
@@ -404,6 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     phase: SessionPhase;
     linkedCheckoutId?: string;
     includedEquipmentIds?: string[];
+    includedUnitIds?: Record<string, string[]>;
   }) => {
     if (!canInspect(currentUser.role)) {
       showToast('สิทธิ์ Viewer ไม่สามารถสร้างรอบตรวจเช็คได้');
@@ -458,6 +460,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       phase: 'checkin',
       linkedCheckoutId: source.id,
       includedEquipmentIds: source.includedEquipmentIds,
+      includedUnitIds: source.includedUnitIds,
       createdBy: currentUser.name,
       equipment: state.equipment,
       prefillBaselineDamage: false,
