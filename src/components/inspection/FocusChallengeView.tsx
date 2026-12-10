@@ -85,7 +85,6 @@ export function FocusChallengeView({
     activeSession,
     currentUser,
     updateEntry,
-    markByQrCode,
     addExtraOrder,
     updateExtraOrderStatus,
     removeExtraOrder,
@@ -427,10 +426,51 @@ export function FocusChallengeView({
     setEditingItem(null);
   };
 
-  const handleScanCode = (code: string) => {
-    const item = markByQrCode(code);
-    if (!item) return { ok: false, message: `ไม่พบรหัส "${code}"` };
-    return { ok: true, message: `ติ๊กครบแล้ว: #${item.itemNo} ${item.name}` };
+  const handleResolveQrCode = (rawCode: string): EquipmentItem | null => {
+    const clean = rawCode.trim().toUpperCase();
+    if (!clean) return null;
+    // Match exact item QR code (GC-001), item number, or per-unit Serial (GC-001-1 / custom SN)
+    return (
+      equipment.find((e) => {
+        if (!e.active) return false;
+        if (e.qrCode.toUpperCase() === clean) return true;
+        if (`#${e.itemNo}` === clean || String(e.itemNo) === clean) return true;
+        if (clean.startsWith(`${e.qrCode.toUpperCase()}-`)) return true;
+        if (
+          e.units?.some(
+            (u) => u.serialNumber && u.serialNumber.toUpperCase() === clean
+          )
+        ) {
+          return true;
+        }
+        return false;
+      }) ?? null
+    );
+  };
+
+  const handleScanSnapOk = (item: EquipmentItem, photoDataUrl: string) => {
+    const targetQty = getTargetQtyForSession(
+      item,
+      activeSession,
+      linkedCheckout
+    );
+    updateEntry(item.id, {
+      status: 'ok',
+      foundQty: targetQty,
+      damagedQty: 0,
+      photoDataUrl,
+    });
+    showToast(`Scan & Snap ยืนยัน #${item.itemNo} ${item.name} แล้ว ✓`);
+  };
+
+  const handleScanSnapReportIssue = (
+    item: EquipmentItem,
+    photoDataUrl?: string
+  ) => {
+    openEditor(item);
+    if (photoDataUrl) {
+      setEditPhoto(photoDataUrl);
+    }
   };
 
   const handleSignOff = async () => {
@@ -1031,20 +1071,24 @@ export function FocusChallengeView({
         </div>
       )}
 
-      {/* QR Scanner Drawer with Live Current-Stage Items (Lazy Loaded) */}
+      {/* Unified Scan & Snap QR + Auto-Photo Drawer (Lazy Loaded) */}
       {qrOpen && (
         <Suspense fallback={null}>
           <QrScannerSheet
             open={qrOpen}
             onClose={() => setQrOpen(false)}
-            onScanCode={handleScanCode}
+            onResolveCode={handleResolveQrCode}
+            onConfirmOk={handleScanSnapOk}
+            onReportIssue={handleScanSnapReportIssue}
+            onOpenCameraForItem={(item) =>
+              setCameraTarget({ mode: 'card', item })
+            }
             stageLabel={currentStage?.label}
             stageItems={currentStage?.items ?? []}
             entries={activeSession.entries}
-            pendingItems={(currentStage?.items ?? []).filter((it) => {
-              const st = activeSession.entries[it.id]?.status;
-              return !st || st === 'pending';
-            })}
+            pendingItems={(currentStage?.items ?? []).filter(
+              (it) => !isItemPhotoVerified(it.id)
+            )}
             checkedCount={currentStage?.checked ?? 0}
             totalCount={currentStage?.total ?? 0}
           />
