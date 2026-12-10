@@ -42,6 +42,7 @@ import {
   calculateItemBalance,
   getEquipmentUnits,
   getTargetQtyForSession,
+  getUnitPhotoProgress,
   summarizeUnitChecks,
 } from '../../utils/inventoryMath';
 import { canInspect } from '../../utils/rbac';
@@ -149,8 +150,10 @@ export function FocusChallengeView({
   } | null>(null);
   const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
   const [cameraTarget, setCameraTarget] = useState<{
-    mode: 'card' | 'editor';
+    mode: 'card' | 'editor' | 'unit';
     item: EquipmentItem;
+    unitId?: string;
+    unitLabel?: string;
   } | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('all');
 
@@ -175,10 +178,17 @@ export function FocusChallengeView({
     [equipment, activeSession]
   );
 
-  // Every item MUST have a status != 'pending' AND a verification photo
+  // Every item MUST have all its units individually photo-verified (or marked missing)
   const isItemPhotoVerified = (itemId: string): boolean => {
-    const e = activeSession.entries[itemId];
-    return Boolean(e && e.status !== 'pending' && e.photoDataUrl);
+    const item = scopedEquipment.find((i) => i.id === itemId);
+    if (!item) return false;
+    const targetQty = getTargetQtyForSession(
+      item,
+      activeSession,
+      linkedCheckout
+    );
+    return getUnitPhotoProgress(item, targetQty, activeSession.entries[itemId])
+      .allVerified;
   };
 
   const totalVerifiedCount = useMemo(
@@ -267,8 +277,22 @@ export function FocusChallengeView({
 
   const handleCameraCaptured = (photoDataUrl: string) => {
     if (!cameraTarget) return;
-    const { mode, item } = cameraTarget;
+    const { mode, item, unitId, unitLabel } = cameraTarget;
     setCameraTarget(null);
+
+    if (mode === 'unit' && unitId) {
+      setEditUnitChecks((prev) => ({
+        ...prev,
+        [unitId]: {
+          status: prev[unitId]?.status ?? 'ok',
+          note: prev[unitId]?.note,
+          photoDataUrl,
+        },
+      }));
+      setEditPhoto(photoDataUrl);
+      showToast(`ถ่ายรูปยืนยัน ${unitLabel || 'ชิ้นนี้'} แล้ว ✓`);
+      return;
+    }
 
     if (mode === 'editor') {
       setEditPhoto(photoDataUrl);
@@ -276,7 +300,7 @@ export function FocusChallengeView({
       return;
     }
 
-    // Card 1-tap instant capture -> mark checked immediately!
+    // Card 1-tap instant capture (single-unit item) -> mark checked immediately!
     const existing = activeSession.entries[item.id];
     const targetQty = getTargetQtyForSession(
       item,
@@ -404,16 +428,40 @@ export function FocusChallengeView({
     }));
   };
 
+  const editingMissingUnitPhotos = useMemo(() => {
+    if (editingUnits.length <= 1) return 0;
+    return editingUnits.filter((u) => {
+      const res = editUnitChecks[u.unitId];
+      if (res?.status === 'missing') return false;
+      return !res?.photoDataUrl;
+    }).length;
+  }, [editingUnits, editUnitChecks]);
+
+  const canSaveEdit =
+    editingUnits.length > 1
+      ? editingMissingUnitPhotos === 0
+      : Boolean(editPhoto) || editingBalance.foundQty === 0;
+
   const handleSaveEdit = () => {
     if (!editingItem) return;
-    if (!editPhoto) {
-      showToast('กรุณาถ่ายรูปยืนยันอุปกรณ์ชิ้นนี้ก่อนบันทึก');
+    if (!canSaveEdit) {
+      showToast(
+        editingUnits.length > 1
+          ? `กรุณาถ่ายรูปยืนยันให้ครบทุกตัว (เหลืออีก ${editingMissingUnitPhotos} ตัว)`
+          : 'กรุณาถ่ายรูปยืนยันอุปกรณ์ชิ้นนี้ก่อนบันทึก'
+      );
       return;
     }
     const unitSummary =
       editingUnits.length > 1
         ? summarizeUnitChecks(editingUnits, editUnitChecks).issueSummary
         : '';
+    const firstUnitPhoto =
+      editingUnits.length > 1
+        ? editingUnits
+            .map((u) => editUnitChecks[u.unitId]?.photoDataUrl)
+            .find(Boolean)
+        : undefined;
     const finalNote = editNote.trim() || unitSummary || undefined;
     updateEntry(editingItem.id, {
       status: editingBalance.derivedStatus,
@@ -421,7 +469,7 @@ export function FocusChallengeView({
       damagedQty: editingBalance.damagedQty,
       unitChecks: editingUnits.length > 1 ? editUnitChecks : undefined,
       note: finalNote,
-      photoDataUrl: editPhoto,
+      photoDataUrl: editPhoto || firstUnitPhoto,
     });
     setEditingItem(null);
   };
@@ -454,6 +502,48 @@ export function FocusChallengeView({
       activeSession,
       linkedCheckout
     );
+    const units = getEquipmentUnits(item, targetQty);
+    if (units.length > 1) {
+      const existing = activeSession.entries[item.id];
+      const nextChecks: Record<string, UnitCheckResult> = {
+        ...(existing?.unitChecks ?? {}),
+      };
+      // Attach snapped photo to the first unphotographed unit (never lump all units into 1 photo!)
+      const nextUnit =
+        units.find(
+          (u) =>
+            nextChecks[u.unitId]?.status !== 'missing' &&
+            !nextChecks[u.unitId]?.photoDataUrl
+        ) ?? units[0];
+      nextChecks[nextUnit.unitId] = {
+        status: nextChecks[nextUnit.unitId]?.status ?? 'ok',
+        note: nextChecks[nextUnit.unitId]?.note,
+        photoDataUrl,
+      };
+      const summary = summarizeUnitChecks(units, nextChecks);
+      const bal = calculateItemBalance({
+        expectedQty: targetQty,
+        foundQty: summary.foundQty,
+        damagedQty: summary.damagedQty,
+      });
+      const verifiedCount = units.filter(
+        (u) =>
+          nextChecks[u.unitId]?.status === 'missing' ||
+          Boolean(nextChecks[u.unitId]?.photoDataUrl)
+      ).length;
+      updateEntry(item.id, {
+        status: bal.derivedStatus,
+        foundQty: bal.foundQty,
+        damagedQty: bal.damagedQty,
+        unitChecks: nextChecks,
+        photoDataUrl,
+      });
+      showToast(
+        `บันทึกรูป ${nextUnit.label} ของ #${item.itemNo} ${item.name} แล้ว (${verifiedCount}/${units.length} ตัว)`
+      );
+      return;
+    }
+
     updateEntry(item.id, {
       status: 'ok',
       foundQty: targetQty,
@@ -787,17 +877,18 @@ export function FocusChallengeView({
             {filteredStageItems.map((item) => {
               const entry = activeSession.entries[item.id];
               const status = entry?.status ?? 'pending';
-              const hasPhoto = Boolean(entry?.photoDataUrl);
-              const isVerified = status !== 'pending' && hasPhoto;
-              const isOk = status === 'ok' && hasPhoto;
-              const isDamaged =
-                status === 'damaged' || (entry?.damagedQty ?? 0) > 0;
-              const isPartial = status === 'partial';
               const targetQty = getTargetQtyForSession(
                 item,
                 activeSession,
                 linkedCheckout
               );
+              const unitProgress = getUnitPhotoProgress(item, targetQty, entry);
+              const isMultiUnit = unitProgress.totalUnits > 1;
+              const isVerified = unitProgress.allVerified;
+              const isOk = status === 'ok' && isVerified;
+              const isDamaged =
+                status === 'damaged' || (entry?.damagedQty ?? 0) > 0;
+              const isPartial = status === 'partial';
               const foundQty = entry?.foundQty ?? targetQty;
               const damagedQty = entry?.damagedQty ?? 0;
               const missingQty = Math.max(0, targetQty - foundQty);
@@ -914,29 +1005,31 @@ export function FocusChallengeView({
                     </div>
 
                     {/* Multi-unit Serial Dots + Clear Status Summary */}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10.5px]">
                       {units.length > 1 && (
                         <div className="flex items-center gap-0.5">
                           {units.slice(0, 6).map((u, idx) => {
-                            const uSt = entry?.unitChecks?.[u.unitId]?.status;
+                            const uCheck = entry?.unitChecks?.[u.unitId];
+                            const uSt = uCheck?.status;
+                            const uHasPhoto = Boolean(uCheck?.photoDataUrl);
                             const dotColor =
                               uSt === 'damaged'
                                 ? 'bg-[#E0468F]'
                                 : uSt === 'missing'
                                 ? 'bg-amber-400'
-                                : isVerified
+                                : uHasPhoto
                                 ? 'bg-[#24C49B]'
                                 : 'bg-slate-300 dark:bg-zinc-600';
                             return (
                               <span
                                 key={u.unitId}
                                 title={`#${idx + 1} ${u.serialNumber ?? ''}`}
-                                className={`h-2 w-2 rounded-full ${dotColor}`}
+                                className={`h-2.5 w-2.5 rounded-full ${dotColor}`}
                               />
                             );
                           })}
                           {units.length > 6 && (
-                            <span className="text-[9px] font-bold text-slate-400">
+                            <span className="text-[9.5px] font-bold text-slate-400">
                               +{units.length - 6}
                             </span>
                           )}
@@ -954,11 +1047,17 @@ export function FocusChallengeView({
                         </span>
                       ) : isVerified ? (
                         <span className="font-extrabold text-[#188F7A] dark:text-teal-400">
-                          ครบปกติ
+                          {isMultiUnit
+                            ? `ครบ ${unitProgress.totalUnits} ตัว`
+                            : 'ครบปกติ'}
+                        </span>
+                      ) : isMultiUnit ? (
+                        <span className="font-bold text-[#187A82] dark:text-teal-300">
+                          ถ่าย {unitProgress.verifiedUnits}/{unitProgress.totalUnits} ตัว
                         </span>
                       ) : (
                         <span className="font-semibold text-slate-400">
-                          {units.length > 1 ? `${units.length} Serial` : 'รอถ่ายรูปยืนยัน'}
+                          รอถ่ายรูปยืนยัน
                         </span>
                       )}
                     </div>
@@ -971,20 +1070,32 @@ export function FocusChallengeView({
                     )}
                   </button>
 
-                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (Comfortable 40px+ Touch Targets) */}
+                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (Multi-Unit opens per-unit checklist!) */}
                   {editable && (
                     <div className="mt-2.5 flex items-center gap-1.5 pt-0.5">
                       <button
                         type="button"
-                        onClick={() => setCameraTarget({ mode: 'card', item })}
+                        onClick={() =>
+                          isMultiUnit
+                            ? openEditor(item)
+                            : setCameraTarget({ mode: 'card', item })
+                        }
                         className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition-transform active:scale-95 ${
-                          hasPhoto
+                          isVerified
                             ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
                             : 'pogo-btn-pink'
                         }`}
                       >
                         <Camera size={15} weight="fill" />
-                        <span>{hasPhoto ? 'มีรูปแล้ว' : 'ถ่ายยืนยัน'}</span>
+                        <span>
+                          {isMultiUnit
+                            ? isVerified
+                              ? `ครบ ${unitProgress.totalUnits} ตัว`
+                              : `เช็คทีละตัว (${unitProgress.verifiedUnits}/${unitProgress.totalUnits})`
+                            : isVerified
+                            ? 'มีรูปแล้ว'
+                            : 'ถ่ายยืนยัน'}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1470,50 +1581,90 @@ export function FocusChallengeView({
                   </div>
                 </div>
 
-                {/* Per-Unit Serial Checklist (Multi-Unit) OR Quick Status Pills (Single-Unit) */}
+                {/* Per-Unit Serial & Individual Photo Checklist (Multi-Unit) OR Quick Status Pills (Single-Unit) */}
                 {editingUnits.length > 1 ? (
-                  <div className="space-y-1.5 text-left">
-                    <div className="flex items-center justify-between px-0.5 text-[11px] font-extrabold text-[#187A82] dark:text-teal-300">
-                      <span>เช็กรายชิ้นตาม Serial ({editingUnits.length} ตัว)</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const allOk: Record<string, UnitCheckResult> = {};
-                          editingUnits.forEach((u) => {
-                            allOk[u.unitId] = { status: 'ok' };
-                          });
-                          setEditUnitChecks(allOk);
-                          setEditFoundQty(editingUnits.length);
-                          setEditDamagedQty(0);
-                        }}
-                        className="text-[10.5px] font-bold text-[#24C49B] underline"
-                      >
-                        ปกติทุกตัว
-                      </button>
+                  <div className="space-y-2 text-left">
+                    <div className="flex items-center justify-between px-0.5 text-xs font-extrabold text-[#187A82] dark:text-teal-300">
+                      <span>
+                        เช็ค &amp; ถ่ายรูปแยกทีละตัว ({editingUnits.length - editingMissingUnitPhotos}/
+                        {editingUnits.length})
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        แยก 1 รูปต่อ 1 ตัว
+                      </span>
                     </div>
-                    <div className="subtle-scrollbar max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                    <div className="subtle-scrollbar max-h-52 space-y-2 overflow-y-auto pr-0.5">
                       {editingUnits.map((u, idx) => {
                         const res = editUnitChecks[u.unitId] ?? { status: 'ok' };
+                        const uPhoto = res.photoDataUrl;
                         return (
                           <div
                             key={u.unitId}
-                            className={`rounded-xl p-2 ring-1 transition-colors ${
+                            className={`space-y-2 rounded-2xl p-2.5 ring-1 transition-colors ${
                               res.status === 'damaged'
-                                ? 'bg-pink-50/70 ring-pink-200 dark:bg-pink-950/30 dark:ring-pink-900'
+                                ? 'bg-pink-50/75 ring-pink-200 dark:bg-pink-950/30 dark:ring-pink-900'
                                 : res.status === 'missing'
-                                ? 'bg-amber-50/70 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-900'
+                                ? 'bg-amber-50/75 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-900'
+                                : uPhoto
+                                ? 'bg-[#EEF9F2] ring-[#6AD8AE] dark:bg-teal-950/50 dark:ring-teal-700'
                                 : 'bg-[#F4FBF7] ring-emerald-100 dark:bg-teal-950/40 dark:ring-teal-900'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className="text-[11px] font-extrabold text-[#1E3A3A] dark:text-slate-100">
-                                  #{idx + 1}
-                                </span>{' '}
-                                <span className="font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {u.serialNumber || u.label}
-                                </span>
+                              <div className="flex min-w-0 items-center gap-2">
+                                {/* Per-Unit Photo Preview or Individual Camera Button */}
+                                {res.status !== 'missing' &&
+                                  (uPhoto ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCameraTarget({
+                                          mode: 'unit',
+                                          item: editingItem,
+                                          unitId: u.unitId,
+                                          unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
+                                        })
+                                      }
+                                      title="แตะเพื่อถ่ายรูปตัวนี้ใหม่"
+                                      className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl ring-2 ring-[#24C49B] active:scale-95"
+                                    >
+                                      <img
+                                        src={uPhoto}
+                                        alt={`ตัวที่ ${idx + 1}`}
+                                        className="h-full w-full object-cover"
+                                      />
+                                      <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#24C49B] text-white">
+                                        <Check size={10} weight="bold" />
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCameraTarget({
+                                          mode: 'unit',
+                                          item: editingItem,
+                                          unitId: u.unitId,
+                                          unitLabel: `ตัวที่ ${idx + 1} (${u.serialNumber || u.label})`,
+                                        })
+                                      }
+                                      className="pogo-btn-pink flex h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-extrabold active:scale-95"
+                                    >
+                                      <Camera size={14} weight="fill" />
+                                      ถ่าย #{idx + 1}
+                                    </button>
+                                  ))}
+
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-extrabold text-[#1E3A3A] dark:text-slate-100">
+                                    ตัวที่ {idx + 1}
+                                  </div>
+                                  <div className="truncate font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                                    {u.serialNumber || u.label}
+                                  </div>
+                                </div>
                               </div>
+
                               <div className="flex shrink-0 items-center gap-1">
                                 {(
                                   [
@@ -1543,6 +1694,7 @@ export function FocusChallengeView({
                                 ))}
                               </div>
                             </div>
+
                             {res.status !== 'ok' && (
                               <input
                                 type="text"
@@ -1551,7 +1703,7 @@ export function FocusChallengeView({
                                   handleUnitNoteChange(u.unitId, e.target.value)
                                 }
                                 placeholder={`ระบุอาการ/สาเหตุของตัวที่ ${idx + 1}...`}
-                                className="mt-1.5 h-8 w-full rounded-lg bg-white px-2.5 text-[11px] text-[#1E3A3A] ring-1 ring-pink-200/80 outline-none focus:ring-[#E0468F] dark:bg-zinc-900 dark:text-white"
+                                className="h-9 w-full rounded-xl bg-white px-3 text-xs text-[#1E3A3A] ring-1 ring-pink-200/80 outline-none focus:ring-[#E0468F] dark:bg-zinc-900 dark:text-white"
                               />
                             )}
                           </div>
@@ -1709,37 +1861,43 @@ export function FocusChallengeView({
                     )}
                 </div>
 
-                {/* Mandatory Photo Evidence + Save CTA (In-App Live Camera!) */}
+                {/* Mandatory Photo Evidence + Save CTA (Per-Unit aware!) */}
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCameraTarget({ mode: 'editor', item: editingItem })
-                    }
-                    className={`flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold active:scale-95 ${
-                      editPhoto
-                        ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300'
-                        : 'pogo-btn-pink'
-                    }`}
-                  >
-                    <Camera size={15} weight="fill" />
-                    {editPhoto ? 'ถ่ายใหม่' : 'ถ่ายรูปยืนยัน *'}
-                  </button>
+                  {editingUnits.length <= 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCameraTarget({ mode: 'editor', item: editingItem })
+                      }
+                      className={`flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold active:scale-95 ${
+                        editPhoto
+                          ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300'
+                          : 'pogo-btn-pink'
+                      }`}
+                    >
+                      <Camera size={16} weight="fill" />
+                      {editPhoto ? 'ถ่ายใหม่' : 'ถ่ายรูปยืนยัน *'}
+                    </button>
+                  )}
 
                   {editable && (
                     <button
                       type="button"
-                      disabled={!editPhoto}
+                      disabled={!canSaveEdit}
                       onClick={handleSaveEdit}
-                      className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition-all active:scale-[0.98] ${
-                        editPhoto
+                      className={`flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition-all active:scale-[0.98] ${
+                        canSaveEdit
                           ? 'pogo-btn-primary text-sm'
                           : 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500'
                       }`}
                     >
-                      {!editPhoto && <LockSimple size={14} weight="bold" />}
-                      {editPhoto
-                        ? 'บันทึกสถานะอุปกรณ์'
+                      {!canSaveEdit && <LockSimple size={15} weight="bold" />}
+                      {canSaveEdit
+                        ? editingUnits.length > 1
+                          ? `บันทึกครบทั้ง ${editingUnits.length} ตัว ✓`
+                          : 'บันทึกสถานะอุปกรณ์'
+                        : editingUnits.length > 1
+                        ? `เหลือถ่ายรูปอีก ${editingMissingUnitPhotos} ตัว`
                         : 'ถ่ายรูปยืนยันก่อนบันทึก'}
                     </button>
                   )}
@@ -1760,21 +1918,25 @@ export function FocusChallengeView({
           document.body
         )}
 
-      {/* Instant In-App Live Camera Shutter (Prevents Android OS tab discard & 10x faster!) */}
+      {/* Instant In-App Live Camera Shutter (Per-Unit aware!) */}
       <CameraCaptureModal
         open={Boolean(cameraTarget)}
         title={
           cameraTarget
-            ? `#${cameraTarget.item.itemNo} ${cameraTarget.item.name}`
+            ? cameraTarget.unitLabel
+              ? `#${cameraTarget.item.itemNo} ${cameraTarget.item.name} · ${cameraTarget.unitLabel}`
+              : `#${cameraTarget.item.itemNo} ${cameraTarget.item.name}`
             : ''
         }
         subtitle={
           cameraTarget
-            ? `จำนวน ${getTargetQtyForSession(
-                cameraTarget.item,
-                activeSession,
-                linkedCheckout
-              )} ชิ้น · แตะปุ่มสีเขียวเพื่อถ่ายยืนยันทันที`
+            ? cameraTarget.unitLabel
+              ? 'ถ่ายรูปยืนยันเฉพาะตัวนี้ · แตะปุ่มสีเขียวเพื่อบันทึก'
+              : `จำนวน ${getTargetQtyForSession(
+                  cameraTarget.item,
+                  activeSession,
+                  linkedCheckout
+                )} ชิ้น · แตะปุ่มสีเขียวเพื่อถ่ายยืนยันทันที`
             : undefined
         }
         onCapture={handleCameraCaptured}

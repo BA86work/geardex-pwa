@@ -17,6 +17,7 @@ import {
   calculateItemBalance,
   getEquipmentUnits,
   getTargetQtyForSession,
+  getUnitPhotoProgress,
   summarizeUnitChecks,
 } from './inventoryMath';
 import { computeVerificationHash, serializeEntriesDigest } from './verification';
@@ -218,5 +219,33 @@ describe('Inventory Accounting & Auto-Calculation Engine', () => {
     expect(summary.damagedQty).toBe(1);
     expect(summary.missingQty).toBe(0);
     expect(summary.issueSummary).toContain('#2 (GC-001-2) ชำรุด: ฮอตชูหลวม');
+
+    // Per-unit photo verification must require EVERY present unit to have its own photo
+    const partialProgress = getUnitPhotoProgress(a7iv, 2, {
+      equipmentId: a7iv.id,
+      status: 'ok',
+      foundQty: 2,
+      damagedQty: 0,
+      photoDataUrl: 'data:image/jpeg;base64,unit1',
+      unitChecks: {
+        [units[0].unitId]: { status: 'ok', photoDataUrl: 'data:image/jpeg;base64,unit1' },
+        [units[1].unitId]: { status: 'ok' },
+      },
+    });
+    expect(partialProgress.verifiedUnits).toBe(1);
+    expect(partialProgress.allVerified).toBe(false);
+
+    const fullProgress = getUnitPhotoProgress(a7iv, 2, {
+      equipmentId: a7iv.id,
+      status: 'damaged',
+      foundQty: 2,
+      damagedQty: 1,
+      unitChecks: {
+        [units[0].unitId]: { status: 'ok', photoDataUrl: 'data:image/jpeg;base64,unit1' },
+        [units[1].unitId]: { status: 'damaged', photoDataUrl: 'data:image/jpeg;base64,unit2' },
+      },
+    });
+    expect(fullProgress.verifiedUnits).toBe(2);
+    expect(fullProgress.allVerified).toBe(true);
   });
 });

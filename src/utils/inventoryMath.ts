@@ -1,6 +1,7 @@
 import {
   EquipmentItem,
   EquipmentUnit,
+  InspectionEntry,
   InspectionItemStatus,
   InspectionSession,
   UnitCheckResult,
@@ -133,5 +134,41 @@ export function summarizeUnitChecks(
     damagedQty,
     missingQty,
     issueSummary: parts.join(' · '),
+  };
+}
+
+/**
+ * Computes per-unit photo verification progress for an item.
+ * - Single-unit item (targetQty <= 1): verified when status != 'pending' and (photoDataUrl exists OR foundQty === 0).
+ * - Multi-unit item (targetQty > 1): every present unit ('ok' | 'damaged') must have its own individual photoDataUrl;
+ *   units marked 'missing' count as verified without a photo.
+ */
+export function getUnitPhotoProgress(
+  item: EquipmentItem,
+  targetQty: number,
+  entry?: InspectionEntry
+): { verifiedUnits: number; totalUnits: number; allVerified: boolean } {
+  const units = getEquipmentUnits(item, targetQty);
+  if (units.length <= 1) {
+    const ok = Boolean(
+      entry &&
+        entry.status !== 'pending' &&
+        (entry.photoDataUrl || entry.foundQty === 0)
+    );
+    return { verifiedUnits: ok ? 1 : 0, totalUnits: 1, allVerified: ok };
+  }
+
+  let verifiedUnits = 0;
+  for (const u of units) {
+    const res = entry?.unitChecks?.[u.unitId];
+    if (!res) continue;
+    if (res.status === 'missing' || Boolean(res.photoDataUrl)) {
+      verifiedUnits += 1;
+    }
+  }
+  return {
+    verifiedUnits,
+    totalUnits: units.length,
+    allVerified: verifiedUnits === units.length,
   };
 }

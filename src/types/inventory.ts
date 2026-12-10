@@ -42,6 +42,7 @@ export type UnitCheckStatus = 'ok' | 'damaged' | 'missing';
 export interface UnitCheckResult {
   status: UnitCheckStatus;
   note?: string;
+  photoDataUrl?: string;
 }
 
 export interface EquipmentItem {
