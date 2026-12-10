@@ -45,6 +45,7 @@ interface HomeDashboardPageProps {
   eventPhase: 'checkout' | 'checkin';
   onEventPhaseChange: (phase: 'checkout' | 'checkin') => void;
   onStartFocus: (initialCategory?: EquipmentCategory) => void;
+  onOpenDispatchPicker: () => void;
 }
 
 export function HomeDashboardPage({
@@ -53,6 +54,7 @@ export function HomeDashboardPage({
   eventPhase: _eventPhase,
   onEventPhaseChange,
   onStartFocus,
+  onOpenDispatchPicker,
 }: HomeDashboardPageProps) {
   const {
     equipment,
@@ -713,7 +715,7 @@ export function HomeDashboardPage({
             {canDoInspect && (
               <button
                 type="button"
-                onClick={() => setEventPickerOpen(true)}
+                onClick={onOpenDispatchPicker}
                 className="pogo-btn-primary mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold transition-transform active:scale-[0.98]"
               >
                 <Plus size={20} weight="bold" />

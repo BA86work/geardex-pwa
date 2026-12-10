@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { AppProvider } from './store/useAppStore';
+import { AppProvider, useAppStore } from './store/useAppStore';
 import { AppShell, CanvasMood, TabId } from './components/layout/AppShell';
 import { HomeDashboardPage } from './pages/HomeDashboardPage';
 import { EquipmentCategory, InspectionType } from './types/inventory';
@@ -15,6 +15,11 @@ const ManagePage = lazy(() =>
 const SignOffLinkPage = lazy(() =>
   import('./pages/SignOffLinkPage').then((m) => ({
     default: m.SignOffLinkPage,
+  }))
+);
+const EventDispatchPickerPage = lazy(() =>
+  import('./pages/EventDispatchPickerPage').then((m) => ({
+    default: m.EventDispatchPickerPage,
   }))
 );
 
@@ -44,6 +49,7 @@ interface PersistedNavState {
   homeMode: InspectionType;
   homeEventPhase: 'checkout' | 'checkin';
   inFocusMode: boolean;
+  inDispatchPicker: boolean;
   focusCategory?: EquipmentCategory;
 }
 
@@ -58,6 +64,7 @@ function loadNavState(): PersistedNavState {
         homeEventPhase:
           parsed.homeEventPhase === 'checkin' ? 'checkin' : 'checkout',
         inFocusMode: Boolean(parsed.inFocusMode),
+        inDispatchPicker: Boolean(parsed.inDispatchPicker),
         focusCategory: parsed.focusCategory,
       };
     }
@@ -69,10 +76,12 @@ function loadNavState(): PersistedNavState {
     homeMode: 'event',
     homeEventPhase: 'checkout',
     inFocusMode: false,
+    inDispatchPicker: false,
   };
 }
 
 function AppContent() {
+  const { startNewSession } = useAppStore();
   const [initialNav] = useState<PersistedNavState>(() => loadNavState());
   const [activeTab, setActiveTab] = useState<TabId>(initialNav.activeTab);
   const [homeMode, setHomeMode] = useState<InspectionType>(initialNav.homeMode);
@@ -80,6 +89,9 @@ function AppContent() {
     initialNav.homeEventPhase
   );
   const [inFocusMode, setInFocusMode] = useState(initialNav.inFocusMode);
+  const [inDispatchPicker, setInDispatchPicker] = useState(
+    initialNav.inDispatchPicker
+  );
   const [focusCategory, setFocusCategory] = useState<
     EquipmentCategory | undefined
   >(initialNav.focusCategory);
@@ -95,13 +107,21 @@ function AppContent() {
         homeMode,
         homeEventPhase,
         inFocusMode,
+        inDispatchPicker,
         focusCategory,
       };
       sessionStorage.setItem(NAV_STATE_KEY, JSON.stringify(payload));
     } catch {
       // ignore storage errors
     }
-  }, [activeTab, homeMode, homeEventPhase, inFocusMode, focusCategory]);
+  }, [
+    activeTab,
+    homeMode,
+    homeEventPhase,
+    inFocusMode,
+    inDispatchPicker,
+    focusCategory,
+  ]);
 
   const homeMood: CanvasMood =
     homeMode === 'annual' ? 'annual' : homeEventPhase;
@@ -118,11 +138,12 @@ function AppContent() {
       activeTab={activeTab}
       onTabChange={(tab) => {
         setInFocusMode(false);
+        setInDispatchPicker(false);
         exitSignLink();
         setActiveTab(tab);
       }}
       mood={activeTab === 'home' ? homeMood : 'neutral'}
-      hideBottomNav={inFocusMode || Boolean(signLinkTarget)}
+      hideBottomNav={inFocusMode || inDispatchPicker || Boolean(signLinkTarget)}
     >
       {signLinkTarget ? (
         <Suspense fallback={<RouteLoadingFallback />}>
@@ -130,6 +151,27 @@ function AppContent() {
             sessionId={signLinkTarget.sessionId}
             targetUserId={signLinkTarget.userId}
             onExit={exitSignLink}
+          />
+        </Suspense>
+      ) : inDispatchPicker ? (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <EventDispatchPickerPage
+            onCancel={() => setInDispatchPicker(false)}
+            onConfirmDispatch={(params) => {
+              setHomeMode('event');
+              setHomeEventPhase('checkout');
+              startNewSession({
+                title: params.title,
+                shootDate: params.shootDate,
+                inspectionType: 'event',
+                phase: 'checkout',
+                includedEquipmentIds: params.includedEquipmentIds,
+                includedUnitIds: params.includedUnitIds,
+              });
+              setInDispatchPicker(false);
+              setFocusCategory(undefined);
+              setInFocusMode(true);
+            }}
           />
         </Suspense>
       ) : inFocusMode ? (
@@ -155,6 +197,7 @@ function AppContent() {
             setFocusCategory(cat);
             setInFocusMode(true);
           }}
+          onOpenDispatchPicker={() => setInDispatchPicker(true)}
         />
       ) : (
         <Suspense fallback={<RouteLoadingFallback />}>
