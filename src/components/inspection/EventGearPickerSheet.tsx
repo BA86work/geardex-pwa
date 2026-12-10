@@ -396,7 +396,7 @@ export function EventGearPickerSheet({
               </div>
             }
           >
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {filteredItems.map((item) => {
                 const checked = selectedIds.includes(item.id);
                 const units = getEquipmentUnits(item, item.expectedQty);
@@ -408,10 +408,13 @@ export function EventGearPickerSheet({
                     item.defaultDamagedQty -
                     (item.missingQty ?? 0)
                 );
+                const expandFull = checked && isMulti;
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-2xl transition-all ${
+                    className={`flex flex-col justify-between rounded-2xl transition-all ${
+                      expandFull ? 'col-span-2' : ''
+                    } ${
                       checked
                         ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
                         : 'bg-white ring-1 ring-emerald-100/90 dark:bg-zinc-900 dark:ring-zinc-700'
@@ -420,49 +423,62 @@ export function EventGearPickerSheet({
                     <button
                       type="button"
                       onClick={() => toggleItem(item)}
-                      className="flex min-h-[54px] w-full items-center justify-between gap-2.5 px-3 py-2 text-left active:scale-[0.99]"
+                      className={`w-full p-2.5 text-left active:scale-[0.98] ${
+                        expandFull
+                          ? 'flex items-center gap-3'
+                          : 'flex flex-col gap-2'
+                      }`}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className={`relative ${
+                          expandFull ? 'h-16 w-20 shrink-0' : 'w-full'
+                        }`}
+                      >
+                        <GearImage
+                          item={item}
+                          size="card"
+                          className={expandFull ? '!h-16 !w-20 !rounded-xl' : '!h-20'}
+                        />
                         <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
+                          className={`absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 shadow-2xs transition-colors ${
                             checked
                               ? 'border-[#24C49B] bg-[#24C49B] text-white'
-                              : 'border-emerald-300 bg-white dark:border-zinc-600 dark:bg-zinc-800'
+                              : 'border-emerald-300 bg-white/95 dark:border-zinc-600 dark:bg-zinc-800'
                           }`}
                         >
-                          {checked && <Check size={14} weight="bold" />}
+                          {checked && <Check size={13} weight="bold" />}
                         </span>
-                        <GearImage item={item} size="sm" className="shrink-0" />
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-[#1E3A3A] dark:text-white">
-                            {item.name}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            {checked && isMulti ? (
-                              <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
-                                เบิก {pickedUnits.length}/{units.length} ตัว
-                              </strong>
-                            ) : (
-                              <>
-                                พร้อมใช้{' '}
-                                <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
-                                  {usable} ชิ้น
-                                </strong>
-                              </>
-                            )}
-                            {item.defaultDamagedQty > 0 && (
-                              <span className="text-[#E0468F]">
-                                {' '}
-                                · ชำรุด {item.defaultDamagedQty}
-                              </span>
-                            )}
-                          </div>
+                        <span className="absolute right-1.5 top-1.5 rounded-full bg-[#187A82]/90 px-2 py-0.5 text-[10px] font-black tabular-nums text-white">
+                          ×{usable}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="line-clamp-2 text-xs font-extrabold leading-snug text-[#1E3A3A] dark:text-white">
+                          {item.name}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {checked && isMulti ? (
+                            <strong className="tabular-nums text-[#187A82] dark:text-teal-300">
+                              เบิก {pickedUnits.length}/{units.length} ตัว
+                            </strong>
+                          ) : (
+                            <span className="font-semibold text-[#187A82] dark:text-teal-300">
+                              พร้อมใช้ {usable} ชิ้น
+                            </span>
+                          )}
+                          {item.defaultDamagedQty > 0 && (
+                            <span className="font-bold text-[#E0468F]">
+                              {' '}
+                              · ชำรุด {item.defaultDamagedQty}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </button>
 
                     {/* Per-Unit Serial Picker (when multi-unit item is checked!) */}
-                    {checked && isMulti && (
+                    {expandFull && (
                       <div className="border-t border-emerald-200/70 px-3 pb-2.5 pt-2 dark:border-teal-900/60">
                         <div className="mb-1.5 text-[10.5px] font-bold text-[#187A82] dark:text-teal-300">
                           เลือกตัวที่จะเบิกออก (แตะเพื่อเลือก/เอาออก):
