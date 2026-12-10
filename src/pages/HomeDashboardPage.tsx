@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowUUpLeft,
+  CalendarBlank,
+  CaretDown,
+  CheckCircle,
+  ClipboardText,
+  Copy,
+  DeviceMobile,
+  DownloadSimple,
+  GlobeHemisphereWest,
+  Package,
   Play,
   Plus,
   ShieldCheck,
-  Copy,
-  ClipboardText,
+  Trash,
   Truck,
   WarningCircle,
-  CaretDown,
-  CheckCircle,
-  GlobeHemisphereWest,
-  DeviceMobile,
-  Trash,
-  Sparkle,
-  DownloadSimple,
 } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
 import {
@@ -31,7 +33,7 @@ import {
   InspectionSession,
   InspectionType,
 } from '../types/inventory';
-import { NewSessionSheet } from '../components/inspection/NewSessionSheet';
+import { EventGearPickerSheet } from '../components/inspection/EventGearPickerSheet';
 import { DatePickerField } from '../components/ui/DatePickerField';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { ScrollSection } from '../components/ui/ScrollSection';
@@ -48,7 +50,7 @@ interface HomeDashboardPageProps {
 export function HomeDashboardPage({
   mode,
   onModeChange,
-  eventPhase,
+  eventPhase: _eventPhase,
   onEventPhaseChange,
   onStartFocus,
 }: HomeDashboardPageProps) {
@@ -67,12 +69,13 @@ export function HomeDashboardPage({
   } = useAppStore();
 
   const isAdmin = canEditEquipment(currentUser.role);
+  const canDoInspect = canInspect(currentUser.role);
 
   const [slideDir, setSlideDir] = useState<'left' | 'right'>('right');
   const [showDamaged, setShowDamaged] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [startPromptOpen, setStartPromptOpen] = useState(false);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [annualStartOpen, setAnnualStartOpen] = useState(false);
+  const [eventPickerOpen, setEventPickerOpen] = useState(false);
   const [pendingJumpCat, setPendingJumpCat] = useState<
     EquipmentCategory | undefined
   >(undefined);
@@ -103,98 +106,129 @@ export function HomeDashboardPage({
     (e) => e.defaultDamagedQty === 0 && (e.missingQty ?? 0) === 0
   ).length;
 
-  const activeRound = useMemo(() => {
-    if (mode === 'annual') {
-      return sessions.find(
+  // Annual Audit active round
+  const activeAnnualRound = useMemo(
+    () =>
+      sessions.find(
         (s) => s.inspectionType === 'annual' && s.status === 'in_progress'
-      );
-    }
-    return sessions.find(
+      ),
+    [sessions]
+  );
+
+  // Active Event rounds (in-progress Check-Out or Check-In)
+  const activeEventRounds = useMemo(
+    () =>
+      sessions.filter(
+        (s) => s.inspectionType === 'event' && s.status === 'in_progress'
+      ),
+    [sessions]
+  );
+
+  // Completed Check-Out jobs that are STILL OUT (awaiting return Check-In!)
+  const jobsAwaitingReturn = useMemo(() => {
+    const completedCheckinCheckoutIds = new Set(
+      sessions
+        .filter(
+          (s) =>
+            s.inspectionType === 'event' &&
+            s.phase === 'checkin' &&
+            s.status === 'completed' &&
+            s.linkedCheckoutId
+        )
+        .map((s) => s.linkedCheckoutId!)
+    );
+    const inProgressCheckinCheckoutIds = new Set(
+      sessions
+        .filter(
+          (s) =>
+            s.inspectionType === 'event' &&
+            s.phase === 'checkin' &&
+            s.status === 'in_progress' &&
+            s.linkedCheckoutId
+        )
+        .map((s) => s.linkedCheckoutId!)
+    );
+
+    return sessions.filter(
       (s) =>
         s.inspectionType === 'event' &&
-        s.phase === eventPhase &&
-        s.status === 'in_progress'
+        s.phase === 'checkout' &&
+        s.status === 'completed' &&
+        !completedCheckinCheckoutIds.has(s.id) &&
+        !inProgressCheckinCheckoutIds.has(s.id)
     );
-  }, [sessions, mode, eventPhase]);
+  }, [sessions]);
 
   const recentClosed = useMemo(
     () =>
       sessions
         .filter((s) => s.inspectionType === mode && s.status === 'completed')
-        .slice(0, 4),
+        .slice(0, 5),
     [sessions, mode]
-  );
-
-  const latestEventCheckout = useMemo(
-    () =>
-      sessions.find(
-        (s) =>
-          s.inspectionType === 'event' &&
-          s.phase === 'checkout' &&
-          s.status === 'completed'
-      ) ??
-      sessions.find(
-        (s) => s.inspectionType === 'event' && s.phase === 'checkout'
-      ),
-    [sessions]
   );
 
   const switchMode = (next: InspectionType) => {
     if (next === mode) return;
     setSlideDir(next === 'event' ? 'right' : 'left');
+    setConfirmCancelId(null);
     onModeChange(next);
   };
 
-  const switchPhase = (next: 'checkout' | 'checkin') => {
-    if (next === eventPhase) return;
-    setSlideDir(next === 'checkin' ? 'right' : 'left');
-    onEventPhaseChange(next);
-  };
-
-  const handleOpenOrStart = (jumpCat?: EquipmentCategory) => {
-    if (activeRound) {
-      setActiveSession(activeRound.id);
+  // Annual Audit Handlers
+  const handleAnnualOpenOrStart = (jumpCat?: EquipmentCategory) => {
+    if (activeAnnualRound) {
+      setActiveSession(activeAnnualRound.id);
       onStartFocus(jumpCat);
       return;
     }
-    // New flow: tap "เริ่มรอบตรวจเช็ค!" first -> then pick the date in a focused sheet
     setPendingJumpCat(jumpCat);
     setSelectedDate(new Date().toISOString().slice(0, 10));
-    setStartPromptOpen(true);
+    setAnnualStartOpen(true);
   };
 
-  const handleConfirmStartNewRound = () => {
+  const handleConfirmStartAnnual = () => {
     const chosenDate = selectedDate || new Date().toISOString().slice(0, 10);
-
-    if (mode === 'annual') {
-      startNewSession({
-        title: `ตรวจประจำปี (${chosenDate})`,
-        shootDate: chosenDate,
-        inspectionType: 'annual',
-        phase: 'audit',
-      });
-    } else if (eventPhase === 'checkin') {
-      if (latestEventCheckout) {
-        startCheckinFromSession(latestEventCheckout.id, chosenDate);
-      } else {
-        startNewSession({
-          title: `รับของคืนหลังจบงาน (${chosenDate})`,
-          shootDate: chosenDate,
-          inspectionType: 'event',
-          phase: 'checkin',
-        });
-      }
-    } else {
-      startNewSession({
-        title: `เบิกของออกงาน (${chosenDate})`,
-        shootDate: chosenDate,
-        inspectionType: 'event',
-        phase: 'checkout',
-      });
-    }
-    setStartPromptOpen(false);
+    startNewSession({
+      title: `ตรวจประจำปี (${chosenDate})`,
+      shootDate: chosenDate,
+      inspectionType: 'annual',
+      phase: 'audit',
+    });
+    setAnnualStartOpen(false);
     onStartFocus(pendingJumpCat);
     setPendingJumpCat(undefined);
+  };
+
+  // Event Dispatch Handlers
+  const handleCreateEventDispatch = (params: {
+    title: string;
+    shootDate: string;
+    includedEquipmentIds: string[];
+  }) => {
+    onEventPhaseChange('checkout');
+    startNewSession({
+      title: params.title,
+      shootDate: params.shootDate,
+      inspectionType: 'event',
+      phase: 'checkout',
+      includedEquipmentIds: params.includedEquipmentIds,
+    });
+    onStartFocus();
+  };
+
+  const handleResumeEventRound = (session: InspectionSession) => {
+    onEventPhaseChange(session.phase === 'checkin' ? 'checkin' : 'checkout');
+    setActiveSession(session.id);
+    onStartFocus();
+  };
+
+  const handleStartReturnForJob = (checkoutJob: InspectionSession) => {
+    onEventPhaseChange('checkin');
+    startCheckinFromSession(
+      checkoutJob.id,
+      new Date().toISOString().slice(0, 10)
+    );
+    onStartFocus();
   };
 
   const handleCopyLine = async (session: InspectionSession) => {
@@ -222,59 +256,56 @@ export function HomeDashboardPage({
     showToast('ดาวน์โหลดไฟล์ CSV (Excel) แล้ว');
   };
 
-  const activeStats = activeRound
-    ? computeSessionStats(equipment, activeRound)
+  // Annual Stats & Category Grid
+  const annualStats = activeAnnualRound
+    ? computeSessionStats(equipment, activeAnnualRound)
     : null;
 
-  // Activity rows for the 7 studio categories
-  const activityRows = useMemo(() => {
-    const scoped = activeRound
-      ? getSessionEquipment(equipment, activeRound)
+  const annualCategoryRows = useMemo(() => {
+    const scoped = activeAnnualRound
+      ? getSessionEquipment(equipment, activeAnnualRound)
       : activeItems;
     return CATEGORY_ORDER.map((cat) => {
       const items = scoped.filter((i) => i.category === cat);
-      const checked = activeRound
+      const checked = activeAnnualRound
         ? items.filter((i) => {
-            const st = activeRound.entries[i.id]?.status;
-            return st && st !== 'pending';
+            const e = activeAnnualRound.entries[i.id];
+            return e && e.status !== 'pending' && Boolean(e.photoDataUrl);
           }).length
         : items.filter(
             (i) => i.defaultDamagedQty === 0 && (i.missingQty ?? 0) === 0
           ).length;
-      const percent =
-        items.length > 0 ? Math.round((checked / items.length) * 100) : 0;
       return {
         category: cat,
         label: CATEGORY_LABELS[cat],
         total: items.length,
         checked,
         remaining: Math.max(0, items.length - checked),
-        percent,
         done: items.length > 0 && checked === items.length,
       };
     }).filter((r) => r.total > 0);
-  }, [activeRound, equipment, activeItems]);
+  }, [activeAnnualRound, equipment, activeItems]);
 
-  const heroPercent = activeStats
-    ? activeStats.progressPercent
+  const annualPercent = annualStats
+    ? annualStats.progressPercent
     : activeItems.length > 0
     ? Math.round((readyCount / activeItems.length) * 100)
     : 0;
   const ringRadius = 46;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset =
-    ringCircumference - (heroPercent / 100) * ringCircumference;
+    ringCircumference - (annualPercent / 100) * ringCircumference;
 
   return (
     <div className="space-y-4">
-      {/* TOP CP-STYLE STUDIO STATUS HEADER */}
-      <section className="space-y-2.5 text-center">
-        <div className="flex items-center justify-between">
-          <div className="inline-flex items-baseline gap-1 rounded-full bg-white/20 px-3 py-1 text-white ring-1 ring-white/30 backdrop-blur-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
+      {/* TOP STATUS BAR + MODE SWITCHER (Generous 44px+ touch targets) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white/22 px-3.5 text-white ring-1 ring-white/35 backdrop-blur-sm">
+            <span className="text-[11px] font-bold uppercase tracking-wider opacity-90">
               READY
             </span>
-            <span className="text-sm font-extrabold tabular-nums">
+            <span className="text-sm font-black tabular-nums">
               {readyCount}/{activeItems.length}
             </span>
           </div>
@@ -282,13 +313,13 @@ export function HomeDashboardPage({
           <button
             type="button"
             onClick={() => setShowDamaged((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#D93B85] shadow-xs ring-1 ring-pink-200/70 active:scale-95 dark:bg-zinc-900 dark:text-pink-300 dark:ring-pink-900/60"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white/95 px-3.5 text-xs font-extrabold text-[#D93B85] shadow-xs ring-1 ring-pink-200/80 active:scale-95 dark:bg-zinc-900 dark:text-pink-300 dark:ring-pink-900/60"
           >
-            <WarningCircle size={13} weight="fill" />
+            <WarningCircle size={15} weight="fill" />
             ชำรุด {damagedItems.length}
             {missingItems.length > 0 && ` · หาย ${missingItems.length}`}
             <CaretDown
-              size={11}
+              size={12}
               weight="bold"
               className={`transition-transform ${
                 showDamaged ? 'rotate-180' : ''
@@ -299,20 +330,20 @@ export function HomeDashboardPage({
 
         {/* Expandable Damaged / Missing Studio Items */}
         {showDamaged && issueCount > 0 && (
-          <div className="animate-fade-down pogo-card space-y-2 p-3.5 text-left text-xs text-slate-700 dark:text-slate-200">
+          <div className="animate-fade-down pogo-card space-y-2.5 p-4 text-left text-xs text-slate-700 dark:text-slate-200">
             {missingItems.map((item) => (
               <div
                 key={`miss-${item.id}`}
                 className="flex items-center justify-between gap-2"
               >
-                <span className="truncate font-semibold text-amber-700 dark:text-amber-300">
+                <span className="truncate text-[13px] font-semibold text-amber-700 dark:text-amber-300">
                   #{item.itemNo} {item.name} (หาย {item.missingQty})
                 </span>
                 {isAdmin && (
                   <button
                     type="button"
                     onClick={() => markItemFound(item.id)}
-                    className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-900 active:scale-95"
+                    className="min-h-[36px] shrink-0 rounded-full bg-amber-100 px-3 text-xs font-bold text-amber-900 active:scale-95"
                   >
                     เจอแล้ว ✓
                   </button>
@@ -324,7 +355,7 @@ export function HomeDashboardPage({
                 key={item.id}
                 className="flex items-center justify-between gap-2"
               >
-                <span className="truncate">
+                <span className="truncate text-[13px]">
                   #{item.itemNo} {item.name}{' '}
                   <strong className="tabular-nums text-[#E0468F]">
                     ({item.defaultDamagedQty}/{item.expectedQty})
@@ -334,7 +365,7 @@ export function HomeDashboardPage({
                   <button
                     type="button"
                     onClick={() => markItemRepaired(item.id)}
-                    className="shrink-0 rounded-full bg-[#EEF9F2] px-2.5 py-0.5 text-[10.5px] font-bold text-[#187A82] active:scale-95 dark:bg-teal-950 dark:text-teal-300"
+                    className="min-h-[36px] shrink-0 rounded-full bg-[#EEF9F2] px-3 text-xs font-bold text-[#187A82] active:scale-95 dark:bg-teal-950 dark:text-teal-300"
                   >
                     ซ่อมแล้ว ✓
                   </button>
@@ -344,385 +375,570 @@ export function HomeDashboardPage({
           </div>
         )}
 
-        {/* Mode Switcher Pills */}
+        {/* Distinct 2-Mode Switcher (46px height, crisp contrast) */}
         <div className="relative grid grid-cols-2 rounded-full bg-white/25 p-1 ring-1 ring-white/35 backdrop-blur-md dark:bg-black/25 dark:ring-white/15">
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-white shadow-sm transition-transform duration-250 ease-out dark:bg-[#1A7E86] ${
+            className={`pointer-events-none absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-white shadow-sm transition-transform duration-250 ease-out dark:bg-zinc-900 ${
               mode === 'event' ? 'translate-x-[calc(100%+2px)]' : 'translate-x-0'
             }`}
           />
           <button
             type="button"
             onClick={() => switchMode('annual')}
-            className={`relative z-10 flex min-h-[38px] items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors ${
+            className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[13px] font-extrabold transition-colors ${
               mode === 'annual'
-                ? 'text-[#187A82] dark:text-white'
+                ? 'text-[#187A82] dark:text-teal-300'
                 : 'text-white/95'
             }`}
           >
-            <ClipboardText size={15} weight="duotone" />
-            ตรวจประจำปี
+            <ClipboardText size={17} weight="duotone" />
+            ตรวจคลังทั้งร้าน
           </button>
 
           <button
             type="button"
             onClick={() => switchMode('event')}
-            className={`relative z-10 flex min-h-[38px] items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors ${
+            className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[13px] font-extrabold transition-colors ${
               mode === 'event'
-                ? 'text-[#187A82] dark:text-white'
+                ? 'text-[#D97706] dark:text-amber-300'
                 : 'text-white/95'
             }`}
           >
-            <Truck size={15} weight="duotone" />
-            เบิกของออกงาน
+            <Truck size={17} weight="duotone" />
+            เบิกของออกกอง
           </button>
         </div>
       </section>
 
-      {/* POKÉMON GO BUDDY & ACTIVITIES HERO CARD */}
-      <section
-        key={`${mode}-${mode === 'event' ? eventPhase : 'audit'}`}
-        className={`pogo-card overflow-hidden p-5 ${
-          slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'
-        }`}
-      >
-        {/* Top Row: Event Phase Sub-Pills + Date Picker */}
-        <div className="flex items-center justify-between gap-2">
-          {mode === 'event' ? (
-            <div className="flex shrink-0 gap-1.5">
-              <button
-                type="button"
-                onClick={() => switchPhase('checkout')}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                  eventPhase === 'checkout'
-                    ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#6AD8AE]'
-                    : 'bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-slate-400'
-                }`}
-              >
-                เบิกออก
-              </button>
-              <button
-                type="button"
-                onClick={() => switchPhase('checkin')}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                  eventPhase === 'checkin'
-                    ? 'bg-pink-50 text-[#D93B85] ring-1 ring-pink-300'
-                    : 'bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-slate-400'
-                }`}
-              >
-                รับคืน
-              </button>
-            </div>
-          ) : (
-            <span className="rounded-full bg-[#EEF9F2] px-3 py-1 text-[11px] font-bold text-[#187A82] ring-1 ring-[#6AD8AE]">
-              ตรวจประจำปี (ตรวจใหญ่)
+      {/* ===================================================================== */}
+      {/* MODE 1: ANNUAL FULL-STORE AUDIT (Teal Theme — All 50 Items, 7 Cats)   */}
+      {/* ===================================================================== */}
+      {mode === 'annual' ? (
+        <section
+          key="mode-annual"
+          className={`pogo-card overflow-hidden p-5 ${
+            slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="rounded-full bg-[#EEF9F2] px-3.5 py-1.5 text-xs font-extrabold text-[#187A82] ring-1 ring-[#6AD8AE] dark:bg-teal-950/60 dark:text-teal-300">
+              ตรวจประจำปี (ทั้งร้าน 50 ชิ้น)
             </span>
-          )}
-
-          {canInspect(currentUser.role) && activeRound && (
-            <DatePickerField
-              variant="pill"
-              value={activeRound.shootDate}
-              onChange={(nextDate) =>
-                updateSessionDate(activeRound.id, nextDate)
-              }
-              sheetTitle="เปลี่ยนวันที่รอบตรวจ"
-              ariaLabel="เปลี่ยนวันที่รอบตรวจ"
-            />
-          )}
-        </div>
-
-        {/* Circular Round Progress Gauge (Pokémon GO Arc Style — 100% Relevant to Inspection!) */}
-        <div className="relative mt-4 flex flex-col items-center text-center">
-          <div className="relative flex h-28 w-28 items-center justify-center">
-            <svg
-              className="h-full w-full -rotate-90"
-              viewBox="0 0 112 112"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient
-                  id="pogoRingGrad"
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor="#A2E483" />
-                  <stop offset="100%" stopColor="#24C49B" />
-                </linearGradient>
-              </defs>
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                fill="none"
-                stroke="#E4F5ED"
-                strokeWidth="9"
-                className="dark:stroke-teal-950"
+            {canDoInspect && activeAnnualRound && (
+              <DatePickerField
+                variant="pill"
+                value={activeAnnualRound.shootDate}
+                onChange={(nextDate) =>
+                  updateSessionDate(activeAnnualRound.id, nextDate)
+                }
+                sheetTitle="เปลี่ยนวันที่ตรวจประจำปี"
+                ariaLabel="เปลี่ยนวันที่ตรวจประจำปี"
               />
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                fill="none"
-                stroke="url(#pogoRingGrad)"
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-                className="transition-all duration-500 ease-out"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-black tabular-nums leading-none text-[#187A82] dark:text-teal-300">
-                {heroPercent}%
-              </span>
-              <span className="mt-1 text-[10px] font-bold tabular-nums text-slate-400">
-                {activeStats
-                  ? `${activeStats.checkedCount}/${activeStats.totalItems} ชิ้น`
-                  : `พร้อม ${readyCount}/${activeItems.length}`}
-              </span>
-            </div>
+            )}
           </div>
 
-          <h2 className="mt-2.5 text-lg font-extrabold tracking-tight text-[#1E3A3A] dark:text-white">
-            {activeRound
-              ? activeRound.title
-              : mode === 'annual'
-              ? 'ตรวจประจำปี (ตรวจใหญ่)'
-              : eventPhase === 'checkout'
-              ? 'เบิกอุปกรณ์ออกงาน'
-              : 'ตรวจรับอุปกรณ์คืน'}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {activeRound && activeStats
-              ? activeStats.pendingCount === 0
-                ? 'ตรวจครบทุกรายการแล้ว · กดเข้าสู่หน้ายืนยันหลักฐาน IP'
-                : `เหลืออีก ${activeStats.pendingCount} ชิ้นที่ยังไม่ตรวจ`
-              : mode === 'annual'
-              ? `ตรวจครบทุกหมวด ${activeItems.length} รายการ พร้อมบันทึกหลักฐาน IP`
-              : eventPhase === 'checkout'
-              ? 'เช็คของทีละหมวดก่อนขนขึ้นรถ พร้อมสแกน QR'
-              : 'เทียบยอดของหายและชำรุดจากรอบเบิกออกล่าสุดอัตโนมัติ'}
-          </p>
+          {/* Circular Progress Gauge */}
+          <div className="relative mt-4 flex flex-col items-center text-center">
+            <div className="relative flex h-28 w-28 items-center justify-center">
+              <svg
+                className="h-full w-full -rotate-90"
+                viewBox="0 0 112 112"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient
+                    id="pogoRingGrad"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stopColor="#A2E483" />
+                    <stop offset="100%" stopColor="#24C49B" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="56"
+                  cy="56"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#E4F5ED"
+                  strokeWidth="9"
+                  className="dark:stroke-teal-950"
+                />
+                <circle
+                  cx="56"
+                  cy="56"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="url(#pogoRingGrad)"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  className="transition-all duration-500 ease-out"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-black tabular-nums leading-none text-[#187A82] dark:text-teal-300">
+                  {annualPercent}%
+                </span>
+                <span className="mt-1 text-[11px] font-bold tabular-nums text-slate-400">
+                  {annualStats
+                    ? `${annualStats.checkedCount}/${annualStats.totalItems} ชิ้น`
+                    : `พร้อม ${readyCount}/${activeItems.length}`}
+                </span>
+              </div>
+            </div>
 
-          {/* Signature Pokémon GO Mint-to-Teal PLAY! Pill CTA */}
-          {canInspect(currentUser.role) && (
-            <div className="mt-4 flex w-full items-center gap-2">
+            <h2 className="mt-2.5 text-lg font-extrabold tracking-tight text-[#1E3A3A] dark:text-white">
+              {activeAnnualRound
+                ? activeAnnualRound.title
+                : 'ตรวจคลังอุปกรณ์ทั้งร้าน'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {activeAnnualRound && annualStats
+                ? annualStats.pendingCount === 0
+                  ? 'ตรวจครบทั้งร้านแล้ว · กดเข้าสู่หน้ายืนยันหลักฐาน IP'
+                  : `เหลืออีก ${annualStats.pendingCount} ชิ้นที่ต้องตรวจและถ่ายยืนยัน`
+                : `ตรวจครบทั้ง 7 หมวด (${activeItems.length} รายการ) พร้อมถ่ายรูป & ยืนยัน IP`}
+            </p>
+
+            {canDoInspect && (
               <button
                 type="button"
-                onClick={() => handleOpenOrStart()}
-                className="pogo-btn-primary flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full text-sm font-extrabold tracking-wide transition-transform active:scale-[0.97]"
+                onClick={() => handleAnnualOpenOrStart()}
+                className="pogo-btn-primary mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold tracking-wide transition-transform active:scale-[0.98]"
               >
-                {activeRound ? (
+                {activeAnnualRound ? (
                   <>
-                    <Play size={17} weight="fill" />
+                    <Play size={18} weight="fill" />
                     เดินตรวจต่อ!
                   </>
                 ) : (
                   <>
-                    <Plus size={18} weight="bold" />
-                    เริ่มรอบตรวจเช็ค!
+                    <Plus size={19} weight="bold" />
+                    เริ่มรอบตรวจทั้งร้าน!
                   </>
                 )}
               </button>
-              {!activeRound && (
+            )}
+          </div>
+
+          {/* 7 Studio Categories — Comfortable 2-Column Grid */}
+          <div className="mt-4 border-t border-emerald-100/90 pt-3.5 dark:border-teal-900/60">
+            <div className="mb-2.5 flex items-center justify-between px-0.5">
+              <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                {activeAnnualRound
+                  ? `หมวดที่ต้องตรวจ (${annualCategoryRows.length} หมวด)`
+                  : `ภาพรวมคลังทั้งร้าน (${annualCategoryRows.length} หมวด)`}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums text-[#188F7A] dark:text-teal-400">
+                <CheckCircle size={14} weight="fill" />
+                {annualStats
+                  ? `${annualStats.checkedCount}/${annualStats.totalItems}`
+                  : `พร้อม ${readyCount}/${activeItems.length}`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {annualCategoryRows.map((row, idx) => {
+                const Icon = getCategoryIcon(row.category);
+                const isOddLast =
+                  annualCategoryRows.length % 2 === 1 &&
+                  idx === annualCategoryRows.length - 1;
+                const shortLabel = row.label.split(' & ')[0];
+                return (
+                  <button
+                    key={row.category}
+                    type="button"
+                    onClick={() => handleAnnualOpenOrStart(row.category)}
+                    className={`flex min-h-[54px] items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-[0.97] ${
+                      isOddLast ? 'col-span-2' : ''
+                    } ${
+                      row.done
+                        ? 'bg-[#EEF9F2] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/50 dark:ring-teal-800/70'
+                        : 'bg-[#F5FBF8] ring-1 ring-emerald-100/90 hover:bg-[#EAF7F0] dark:bg-zinc-900/70 dark:ring-teal-900/50'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                          row.done
+                            ? 'bg-gradient-to-br from-[#9BE285] to-[#24C49B] text-white'
+                            : 'bg-white text-[#187A82] shadow-2xs dark:bg-teal-950 dark:text-teal-300'
+                        }`}
+                      >
+                        <Icon size={16} weight="duotone" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold leading-tight text-[#1E3A3A] dark:text-slate-100">
+                          {isOddLast ? row.label : shortLabel}
+                        </div>
+                        <div className="mt-0.5 text-[11px] font-bold tabular-nums text-[#229A86] dark:text-teal-400">
+                          {row.checked}/{row.total} ชิ้น
+                        </div>
+                      </div>
+                    </div>
+
+                    {row.done ? (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#24C49B] text-white">
+                        <CheckCircle size={14} weight="fill" />
+                      </span>
+                    ) : row.checked > 0 ? (
+                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums text-[#187A82] ring-1 ring-[#8EE0B9] dark:bg-teal-950 dark:text-teal-300">
+                        -{row.remaining}
+                      </span>
+                    ) : (
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-200 dark:bg-teal-900" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Comfortable Full-Size Cancel Button (44px+ touch target!) */}
+          {activeAnnualRound && canDoInspect && (
+            <div className="mt-4 border-t border-emerald-100/90 pt-3.5 dark:border-teal-900/60">
+              {confirmCancelId !== activeAnnualRound.id ? (
                 <button
                   type="button"
-                  onClick={() => setCustomOpen(true)}
-                  aria-label="ตั้งชื่องาน / เลือกบางหมวด"
-                  title="ตั้งชื่องาน / เลือกบางหมวด"
-                  className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9] transition-transform active:scale-95 dark:bg-teal-950/60 dark:text-teal-300"
+                  onClick={() => setConfirmCancelId(activeAnnualRound.id)}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-rose-50/80 text-xs font-bold text-[#C82874] ring-1 ring-pink-200/80 transition-colors hover:bg-rose-100/80 active:scale-[0.98] dark:bg-pink-950/30 dark:text-pink-300 dark:ring-pink-900/60"
                 >
-                  <Sparkle size={20} weight="fill" />
+                  <Trash size={15} weight="bold" />
+                  ยกเลิกรอบตรวจนี้
                 </button>
+              ) : (
+                <div className="space-y-2 rounded-2xl bg-pink-50 p-3 text-center ring-1 ring-pink-200 dark:bg-pink-950/40 dark:ring-pink-900">
+                  <p className="text-xs font-bold text-[#C82874] dark:text-pink-200">
+                    ยืนยันยกเลิกรอบตรวจประจำปีนี้?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancelId(null)}
+                      className="min-h-[42px] rounded-full bg-white text-xs font-bold text-slate-600 ring-1 ring-slate-200 active:scale-95 dark:bg-zinc-900 dark:text-slate-200"
+                    >
+                      เก็บไว้ต่อ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cancelSession(activeAnnualRound.id);
+                        setConfirmCancelId(null);
+                      }}
+                      className="min-h-[42px] rounded-full bg-[#E0468F] text-xs font-extrabold text-white active:scale-95"
+                    >
+                      ยืนยันลบออก
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           )}
-        </div>
-
-        {/* 7 Studio Categories — Compact 2-Column Grid (Tap to Jump Directly!) */}
-        <div className="mt-4 border-t border-emerald-100/90 pt-3 dark:border-teal-900/60">
-          <div className="mb-2 flex items-center justify-between px-0.5">
-            <span className="text-[11px] font-extrabold tracking-wide text-slate-500 dark:text-slate-400">
-              {activeRound
-                ? `หมวดที่ต้องตรวจ (${activityRows.length})`
-                : `สถานะคลังแยกตามหมวด (${activityRows.length})`}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums text-[#188F7A] dark:text-teal-400">
-              <CheckCircle size={13} weight="fill" />
-              {activeStats
-                ? `${activeStats.checkedCount}/${activeStats.totalItems}`
-                : `พร้อม ${readyCount}/${activeItems.length}`}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {activityRows.map((row, idx) => {
-              const Icon = getCategoryIcon(row.category);
-              const isOddLast =
-                activityRows.length % 2 === 1 &&
-                idx === activityRows.length - 1;
-              const shortLabel = row.label.split(' & ')[0];
-              return (
-                <button
-                  key={row.category}
-                  type="button"
-                  onClick={() => handleOpenOrStart(row.category)}
-                  className={`flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition-all active:scale-[0.97] ${
-                    isOddLast ? 'col-span-2' : ''
-                  } ${
-                    row.done
-                      ? 'bg-[#EEF9F2] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/50 dark:ring-teal-800/70'
-                      : 'bg-[#F5FBF8] ring-1 ring-emerald-100/90 hover:bg-[#EAF7F0] dark:bg-zinc-900/70 dark:ring-teal-900/50'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                        row.done
-                          ? 'bg-gradient-to-br from-[#9BE285] to-[#24C49B] text-white'
-                          : 'bg-white text-[#187A82] shadow-2xs dark:bg-teal-950 dark:text-teal-300'
-                      }`}
-                    >
-                      <Icon size={14} weight="duotone" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-[11.5px] font-bold leading-tight text-[#1E3A3A] dark:text-slate-100">
-                        {isOddLast ? row.label : shortLabel}
-                      </div>
-                      <div className="mt-0.5 text-[10px] font-bold tabular-nums text-[#229A86] dark:text-teal-400">
-                        {row.checked}/{row.total} ชิ้น
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Compact Status Indicator */}
-                  {row.done ? (
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#24C49B] text-white">
-                      <CheckCircle size={13} weight="fill" />
-                    </span>
-                  ) : row.checked > 0 ? (
-                    <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[9.5px] font-extrabold tabular-nums text-[#187A82] ring-1 ring-[#8EE0B9] dark:bg-teal-950 dark:text-teal-300">
-                      -{row.remaining}
-                    </span>
-                  ) : (
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-200 dark:bg-teal-900" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* COMPACT OVERALL PROGRESS BAR + CANCEL */}
-        {activeRound && activeStats && (
-          <div className="mt-3 border-t border-emerald-100/90 pt-2.5 dark:border-teal-900/60">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-extrabold tabular-nums text-[#187A82] dark:text-teal-300">
-                ความคืบหน้ารอบนี้ · {activeStats.checkedCount}/{activeStats.totalItems} ({activeStats.progressPercent}%)
+        </section>
+      ) : (
+        /* =================================================================== */
+        /* MODE 2: SHOOT DISPATCH & RETURN HUB (Distinct Amber/Emerald Flow!)  */
+        /* 1. Setup Date & Job -> 2. Pick Exact Gear -> 3. Return SAME Job!    */
+        /* =================================================================== */
+        <div
+          key="mode-event"
+          className={`space-y-3.5 ${
+            slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'
+          }`}
+        >
+          {/* Dispatch Hub Hero Card */}
+          <section className="pogo-card overflow-hidden p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-[#B45309] ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300">
+                <Truck size={14} weight="fill" />
+                ระบบเบิกของออกกอง
               </span>
-              {canInspect(currentUser.role) && !confirmCancel && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-400 transition-colors hover:text-[#E0468F]"
-                >
-                  <Trash size={11} />
-                  ยกเลิกรอบนี้
-                </button>
-              )}
-            </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E3F4EC] dark:bg-teal-950">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#9EE285] to-[#24C49B] transition-all duration-500"
-                style={{ width: `${activeStats.progressPercent}%` }}
-              />
+              <span className="text-xs font-bold text-slate-400">
+                เลือกเฉพาะของที่ขนไป
+              </span>
             </div>
 
-            {canInspect(currentUser.role) && confirmCancel && (
-              <div className="mt-2 flex items-center justify-center gap-2 rounded-full bg-pink-50 px-3 py-1.5 text-xs dark:bg-pink-950/40">
-                <span className="font-semibold text-[#C82874] dark:text-pink-200">
-                  ยืนยันยกเลิกรอบนี้?
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    cancelSession(activeRound.id);
-                    setConfirmCancel(false);
-                  }}
-                  className="rounded-full bg-[#E0468F] px-3 py-0.5 text-[11px] font-bold text-white active:scale-95"
-                >
-                  ลบออก
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(false)}
-                  className="rounded-full bg-white px-3 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200"
-                >
-                  เก็บไว้
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+            <h2 className="mt-3 text-lg font-extrabold tracking-tight text-[#1E3A3A] dark:text-white">
+              เบิกอุปกรณ์ออกกอง &amp; รับคืน
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              ตั้งชื่องานและวันออกกอง → เลือกเฉพาะชิ้นที่จะขนไป → ขากลับกดเข้างานเดิมเพื่อเช็คคืนตามรายการที่เบิกไป
+            </p>
 
-      {/* RECENT VERIFIED REPORTS */}
-      {recentClosed.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-            รายงานล่าสุด ({recentClosed.length})
-          </h3>
-          <div className="pogo-card divide-y divide-emerald-50 overflow-hidden dark:divide-teal-900/50">
-            {recentClosed.map((session) => {
-              const st = computeSessionStats(equipment, session);
-              const firstProof = session.signOffs[0];
-              return (
+            {/* 3-Step Visual Journey */}
+            <div className="mt-3.5 grid grid-cols-3 gap-1.5 text-center">
+              {[
+                { num: '1', label: 'ตั้งวัน & ชื่องาน' },
+                { num: '2', label: 'เลือกของที่ขนไป' },
+                { num: '3', label: 'ขากลับเช็คคืน' },
+              ].map((st) => (
                 <div
-                  key={session.id}
-                  onClick={() => setViewingReport(session)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setViewingReport(session);
-                    }
-                  }}
-                  className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#F3FBF7] active:bg-[#E7F7EF] dark:hover:bg-teal-950/30"
+                  key={st.num}
+                  className="rounded-2xl bg-amber-50/70 px-2 py-2 ring-1 ring-amber-200/70 dark:bg-amber-950/30 dark:ring-amber-900/50"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-[#1E3A3A] dark:text-slate-100">
-                      {session.title}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-                      <span>{getSessionModeLabel(session)}</span>
-                      <span>•</span>
-                      <span className="tabular-nums">
-                        {st.checkedCount}/{st.totalItems}
-                      </span>
-                      {firstProof && (
-                        <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold text-[#188F7A] dark:text-teal-400">
-                          <ShieldCheck size={11} weight="fill" />
-                          {firstProof.ipAddress}
+                  <div className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-[#EA580C] text-[11px] font-black text-white">
+                    {st.num}
+                  </div>
+                  <div className="mt-1 text-[11px] font-bold text-[#92400E] dark:text-amber-200">
+                    {st.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {canDoInspect && (
+              <button
+                type="button"
+                onClick={() => setEventPickerOpen(true)}
+                className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(234,88,12,0.3)] transition-transform active:scale-[0.98]"
+              >
+                <Plus size={20} weight="bold" />
+                สร้างใบเบิกออกกองใหม่
+              </button>
+            )}
+          </section>
+
+          {/* Active In-Progress Shoot Jobs (Check-Out OR Check-In) */}
+          {activeEventRounds.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                งานที่กำลังเช็คอยู่ ({activeEventRounds.length})
+              </div>
+              {activeEventRounds.map((job) => {
+                const jobStats = computeSessionStats(equipment, job);
+                const isReturn = job.phase === 'checkin';
+                return (
+                  <div
+                    key={job.id}
+                    className={`pogo-card space-y-3 p-4 ring-2 ${
+                      isReturn
+                        ? 'ring-[#10B981]/80'
+                        : 'ring-[#F59E0B]/80'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                            isReturn
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-amber-50 text-[#B45309] ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
+                          }`}
+                        >
+                          {isReturn ? (
+                            <ArrowUUpLeft size={13} weight="bold" />
+                          ) : (
+                            <Truck size={13} weight="fill" />
+                          )}
+                          {isReturn ? 'ขากลับ · รับของคืน' : 'ขาออก · กำลังจัดของ'}
                         </span>
+                        <h3 className="mt-1.5 text-base font-extrabold text-[#1E3A3A] dark:text-white">
+                          {job.title}
+                        </h3>
+                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarBlank size={13} />
+                            {job.shootDate}
+                          </span>
+                          <span>·</span>
+                          <span className="font-bold text-[#187A82] dark:text-teal-300">
+                            เบิก {jobStats.totalItems} รายการ
+                          </span>
+                        </div>
+                      </div>
+
+                      {canDoInspect && (
+                        <DatePickerField
+                          variant="pill"
+                          value={job.shootDate}
+                          onChange={(nextDate) =>
+                            updateSessionDate(job.id, nextDate)
+                          }
+                          sheetTitle="เปลี่ยนวันที่งานออกกอง"
+                          ariaLabel="เปลี่ยนวันที่งานออกกอง"
+                        />
                       )}
                     </div>
+
+                    {/* Progress Bar */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-600 dark:text-slate-300">
+                          ความคืบหน้า
+                        </span>
+                        <span className="tabular-nums text-[#187A82] dark:text-teal-300">
+                          {jobStats.checkedCount}/{jobStats.totalItems} รายการ (
+                          {jobStats.progressPercent}%)
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isReturn
+                              ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
+                              : 'bg-gradient-to-r from-[#FBBF24] to-[#EA580C]'
+                          }`}
+                          style={{ width: `${jobStats.progressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Comfortable 48px+ Action Buttons */}
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => handleResumeEventRound(job)}
+                        className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full text-sm font-extrabold text-white shadow-sm transition-transform active:scale-[0.98] ${
+                          isReturn
+                            ? 'bg-gradient-to-r from-[#34D399] to-[#059669]'
+                            : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C]'
+                        }`}
+                      >
+                        <Play size={17} weight="fill" />
+                        {isReturn
+                          ? `เช็ครับของคืนต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`
+                          : `เช็คของขาออกต่อ (${jobStats.checkedCount}/${jobStats.totalItems})`}
+                      </button>
+
+                      {canDoInspect &&
+                        (confirmCancelId !== job.id ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(job.id)}
+                            className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-rose-50/80 text-xs font-bold text-[#C82874] ring-1 ring-pink-200/80 active:scale-[0.98] dark:bg-pink-950/30 dark:text-pink-300 dark:ring-pink-900/60"
+                          >
+                            <Trash size={15} weight="bold" />
+                            ยกเลิกงานนี้
+                          </button>
+                        ) : (
+                          <div className="space-y-2 rounded-2xl bg-pink-50 p-3 text-center ring-1 ring-pink-200 dark:bg-pink-950/40 dark:ring-pink-900">
+                            <p className="text-xs font-bold text-[#C82874] dark:text-pink-200">
+                              ยืนยันยกเลิกงาน &quot;{job.title}&quot;?
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCancelId(null)}
+                                className="min-h-[42px] rounded-full bg-white text-xs font-bold text-slate-600 ring-1 ring-slate-200 active:scale-95"
+                              >
+                                เก็บไว้ต่อ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  cancelSession(job.id);
+                                  setConfirmCancelId(null);
+                                }}
+                                className="min-h-[42px] rounded-full bg-[#E0468F] text-xs font-extrabold text-white active:scale-95"
+                              >
+                                ยืนยันลบออก
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
                   </div>
+                );
+              })}
+            </section>
+          )}
+
+          {/* Completed Outbound Jobs Awaiting Return (ขากลับ → กลับเข้างานเดิม!) */}
+          {jobsAwaitingReturn.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="px-1 text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+                งานที่กำลังออกกอง · รอรับของคืน ({jobsAwaitingReturn.length})
+              </div>
+              {jobsAwaitingReturn.map((job) => {
+                const jobItems = getSessionEquipment(equipment, job);
+                return (
+                  <div
+                    key={job.id}
+                    className="pogo-card space-y-3 p-4 ring-1 ring-emerald-200 dark:ring-emerald-900"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-extrabold text-[#1E3A3A] dark:text-white">
+                          {job.title}
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          ออกกองวันที่ {job.shootDate} ·{' '}
+                          <strong className="text-[#059669] dark:text-emerald-400">
+                            เบิกไป {jobItems.length} รายการ
+                          </strong>
+                        </div>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                        <Package size={13} weight="fill" />
+                        ออกกองอยู่
+                      </span>
+                    </div>
+
+                    {canDoInspect && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartReturnForJob(job)}
+                        className="pogo-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-sm font-extrabold active:scale-[0.98]"
+                      >
+                        <ArrowUUpLeft size={17} weight="bold" />
+                        รับของคืนจากงานนี้ ({jobItems.length} รายการ)
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* RECENT VERIFIED REPORTS (Comfortable 44px+ buttons) */}
+      {recentClosed.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              รายงานที่ปิดรอบแล้ว ({recentClosed.length})
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {recentClosed.map((s) => {
+              const st = computeSessionStats(equipment, s);
+              return (
+                <div
+                  key={s.id}
+                  className="pogo-card flex items-center justify-between gap-2.5 p-3.5"
+                >
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleCopyLine(session);
-                    }}
-                    aria-label="คัดลอกสรุปส่ง LINE"
-                    className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#EEF9F2] px-3.5 text-xs font-bold text-[#187A82] active:scale-95 dark:bg-teal-950 dark:text-teal-300"
+                    onClick={() => setViewingReport(s)}
+                    className="min-w-0 flex-1 text-left active:opacity-80"
                   >
-                    <Copy size={13} />
-                    LINE
+                    <div className="truncate text-sm font-bold text-[#1E3A3A] dark:text-slate-100">
+                      {s.title}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                      <span>{s.shootDate}</span>
+                      <span>·</span>
+                      <span>{st.totalItems} รายการ</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 font-bold text-[#188F7A] dark:text-teal-400">
+                        <ShieldCheck size={13} weight="fill" />
+                        ยืนยัน {s.signOffs.length} คน
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLine(s)}
+                    aria-label={`คัดลอกสรุป ${s.title}`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF9F2] text-[#187A82] ring-1 ring-emerald-200/80 active:scale-95 dark:bg-teal-950/60 dark:text-teal-300"
+                  >
+                    <Copy size={17} weight="bold" />
                   </button>
                 </div>
               );
@@ -731,63 +947,40 @@ export function HomeDashboardPage({
         </section>
       )}
 
-      <NewSessionSheet
-        open={customOpen}
-        onClose={() => setCustomOpen(false)}
-        onCreated={() => onStartFocus()}
+      {/* 2-Step Event Shoot Dispatch & Gear Picker Sheet */}
+      <EventGearPickerSheet
+        open={eventPickerOpen}
+        onClose={() => setEventPickerOpen(false)}
+        equipment={equipment}
+        onCreateDispatch={handleCreateEventDispatch}
       />
 
-      {/* Step 2 Sheet: Pick Date AFTER tapping "เริ่มรอบตรวจเช็ค!" */}
+      {/* Annual Audit Date Picker Sheet */}
       <BottomSheet
-        open={startPromptOpen}
-        onClose={() => setStartPromptOpen(false)}
-        title={
-          mode === 'annual'
-            ? 'เริ่มรอบตรวจประจำปี'
-            : eventPhase === 'checkout'
-            ? 'เริ่มรอบเบิกของออกงาน'
-            : 'เริ่มรอบตรวจรับคืน'
-        }
-        subtitle="ขั้นที่ 2 — เลือกวันที่สำหรับรอบตรวจนี้ก่อนเข้าสู่หน้าตรวจ"
+        open={annualStartOpen}
+        onClose={() => setAnnualStartOpen(false)}
+        title="เริ่มรอบตรวจประจำปี (ทั้งร้าน)"
+        subtitle={`ตรวจครบทั้ง 7 หมวด (${activeItems.length} รายการ) · เลือกวันที่ตรวจ`}
         size="auto"
         footer={
           <button
             type="button"
-            onClick={handleConfirmStartNewRound}
+            onClick={handleConfirmStartAnnual}
             className="pogo-btn-primary flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-sm font-extrabold active:scale-[0.985]"
           >
-            <Play size={17} weight="fill" />
-            ยืนยันวันที่ &amp; เริ่มตรวจเช็ค!
+            <Play size={18} weight="fill" />
+            ยืนยันวันที่ &amp; เริ่มตรวจทั้งร้าน!
           </button>
         }
       >
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-[#EEF9F2] p-3.5 text-xs text-[#1E3A3A] ring-1 ring-emerald-200/80 dark:bg-teal-950/40 dark:text-slate-100 dark:ring-teal-900">
-            <div className="font-bold text-[#187A82] dark:text-teal-300">
-              รูปแบบที่เลือก
-            </div>
-            <div className="mt-0.5 font-semibold">
-              {mode === 'annual'
-                ? `ตรวจประจำปี (ตรวจใหญ่ ${activeItems.length} รายการ)`
-                : eventPhase === 'checkout'
-                ? 'เบิกอุปกรณ์ออกงาน (Check-Out)'
-                : 'ตรวจรับอุปกรณ์คืน (Check-In)'}
-            </div>
-          </div>
-
+        <div className="space-y-3">
           <DatePickerField
             variant="row"
-            label={
-              mode === 'annual'
-                ? 'วันที่ตรวจประจำปี'
-                : eventPhase === 'checkout'
-                ? 'วันที่ออกงาน'
-                : 'วันที่รับของคืน'
-            }
-            sheetTitle="เลือกวันที่รอบตรวจ"
+            label="วันที่ตรวจประจำปี"
+            sheetTitle="เลือกวันที่ตรวจประจำปี"
             value={selectedDate}
             onChange={setSelectedDate}
-            ariaLabel="เลือกวันที่รอบตรวจ"
+            ariaLabel="เลือกวันที่ตรวจประจำปี"
           />
         </div>
       </BottomSheet>
@@ -806,13 +999,13 @@ export function HomeDashboardPage({
         scrollable={false}
         footer={
           viewingReport ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => handleDownloadCsv(viewingReport)}
                 className="flex min-h-[50px] items-center justify-center gap-1.5 rounded-full bg-[#EEF9F2] text-xs font-extrabold text-[#187A82] ring-1 ring-[#6AD8AE] active:scale-[0.985] dark:bg-teal-950/60 dark:text-teal-300"
               >
-                <DownloadSimple size={16} weight="bold" />
+                <DownloadSimple size={17} weight="bold" />
                 ไฟล์ CSV
               </button>
               <button
@@ -820,8 +1013,8 @@ export function HomeDashboardPage({
                 onClick={() => void handleCopyLine(viewingReport)}
                 className="pogo-btn-primary flex min-h-[50px] items-center justify-center gap-1.5 rounded-full text-xs font-extrabold active:scale-[0.985]"
               >
-                <Copy size={16} weight="bold" />
-                ส่ง LINE
+                <Copy size={17} weight="bold" />
+                คัดลอกส่ง LINE
               </button>
             </div>
           ) : undefined
@@ -829,69 +1022,69 @@ export function HomeDashboardPage({
       >
         {viewingReport &&
           (() => {
-            const reportStats = computeSessionStats(equipment, viewingReport);
+            const rStats = computeSessionStats(equipment, viewingReport);
             const scoped = getSessionEquipment(equipment, viewingReport);
             const issues = scoped.filter((item) => {
-              const st = viewingReport.entries[item.id]?.status;
-              return st === 'damaged' || st === 'partial';
+              const e = viewingReport.entries[item.id];
+              return e && (e.status === 'damaged' || e.status === 'partial');
             });
-
             return (
               <div className="flex min-h-0 flex-1 flex-col gap-3">
-                {/* SECTION 1 (Fixed): 3-Box Summary */}
-                <div className="grid shrink-0 grid-cols-3 gap-2 rounded-2xl bg-[#EEF9F2] p-3 text-center ring-1 ring-emerald-200/70 dark:bg-teal-950/40 dark:ring-teal-900">
-                  <div>
-                    <div className="text-[11px] font-semibold text-slate-500">
+                <div className="grid shrink-0 grid-cols-3 gap-2 text-center">
+                  <div className="rounded-2xl bg-[#EEF9F2] py-3 ring-1 ring-emerald-200/70 dark:bg-teal-950/40 dark:ring-teal-900">
+                    <div className="text-xl font-black tabular-nums text-[#187A82] dark:text-teal-300">
+                      {rStats.okCount}
+                    </div>
+                    <div className="text-xs font-bold text-slate-500">
                       ครบปกติ
                     </div>
-                    <div className="mt-0.5 text-lg font-extrabold tabular-nums text-[#188F7A] dark:text-teal-400">
-                      {reportStats.okCount}
-                    </div>
                   </div>
-                  <div className="border-x border-emerald-200/80 dark:border-teal-900">
-                    <div className="text-[11px] font-semibold text-slate-500">
+                  <div className="rounded-2xl bg-pink-50/90 py-3 ring-1 ring-pink-200/70 dark:bg-pink-950/30 dark:ring-pink-900">
+                    <div className="text-xl font-black tabular-nums text-[#E0468F]">
+                      {rStats.damagedCount}
+                    </div>
+                    <div className="text-xs font-bold text-slate-500">
                       ชำรุด
                     </div>
-                    <div className="mt-0.5 text-lg font-extrabold tabular-nums text-[#E0468F] dark:text-pink-400">
-                      {reportStats.damagedCount}
-                    </div>
                   </div>
-                  <div>
-                    <div className="text-[11px] font-semibold text-slate-500">
-                      ไม่ครบ
+                  <div className="rounded-2xl bg-amber-50/90 py-3 ring-1 ring-amber-200/70 dark:bg-amber-950/30 dark:ring-amber-900">
+                    <div className="text-xl font-black tabular-nums text-amber-600">
+                      {rStats.partialCount}
                     </div>
-                    <div className="mt-0.5 text-lg font-extrabold tabular-nums text-amber-600 dark:text-amber-400">
-                      {reportStats.partialCount}
+                    <div className="text-xs font-bold text-slate-500">
+                      ไม่ครบ
                     </div>
                   </div>
                 </div>
 
-                {/* SECTION 2 (Bounded Independent Scroll): Issues + Sign-Offs */}
                 <ScrollSection
                   deps={[viewingReport.id]}
                   header={
                     <div className="flex items-center justify-between text-xs font-extrabold text-[#187A82] dark:text-teal-300">
-                      <span>ปัญหา {issues.length} · ผู้ยืนยัน {viewingReport.signOffs.length} คน</span>
+                      <span>
+                        ปัญหา {issues.length} · ผู้ยืนยัน{' '}
+                        {viewingReport.signOffs.length} คน
+                      </span>
                     </div>
                   }
                 >
                   <div className="space-y-3">
                     <div className="space-y-1.5">
-                      <h4 className="text-[11px] font-bold text-slate-500">
+                      <h4 className="text-xs font-bold text-slate-500">
                         รายการที่พบปัญหา ({issues.length})
                       </h4>
                       {issues.length === 0 ? (
-                        <div className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-semibold text-[#187A82] ring-1 ring-emerald-100 dark:bg-zinc-900 dark:text-teal-300">
+                        <div className="rounded-xl bg-white px-3.5 py-3 text-xs font-semibold text-[#187A82] ring-1 ring-emerald-100 dark:bg-zinc-900 dark:text-teal-300">
                           อุปกรณ์ครบและใช้งานได้ปกติทุกรายการ ✓
                         </div>
                       ) : (
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           {issues.map((item) => {
                             const entry = viewingReport.entries[item.id];
                             return (
                               <div
                                 key={item.id}
-                                className="rounded-xl bg-white px-3.5 py-2.5 text-xs ring-1 ring-pink-100 dark:bg-zinc-900"
+                                className="rounded-xl bg-white px-3.5 py-3 text-xs ring-1 ring-pink-100 dark:bg-zinc-900"
                               >
                                 <div className="flex items-center justify-between gap-2 font-semibold text-slate-900 dark:text-slate-100">
                                   <span>
@@ -910,7 +1103,7 @@ export function HomeDashboardPage({
                                   </span>
                                 </div>
                                 {entry?.note && (
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-xs text-slate-500">
                                     หมายเหตุ: {entry.note}
                                   </p>
                                 )}
@@ -922,7 +1115,7 @@ export function HomeDashboardPage({
                     </div>
 
                     <div className="space-y-1.5">
-                      <h4 className="text-[11px] font-bold text-slate-500">
+                      <h4 className="text-xs font-bold text-slate-500">
                         หลักฐานผู้ยืนยัน ({viewingReport.signOffs.length} คน)
                       </h4>
                       {viewingReport.signOffs.length === 0 ? (
@@ -930,32 +1123,32 @@ export function HomeDashboardPage({
                           ไม่มีบันทึกผู้ยืนยัน
                         </p>
                       ) : (
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           {viewingReport.signOffs.map((so, idx) => (
                             <div
                               key={so.userId}
-                              className="rounded-xl bg-white p-3 ring-1 ring-emerald-100 dark:bg-zinc-900"
+                              className="rounded-xl bg-white p-3.5 ring-1 ring-emerald-100 dark:bg-zinc-900"
                             >
                               <div className="flex items-center justify-between gap-2 text-xs">
                                 <span className="inline-flex items-center gap-1.5 font-bold text-[#1E3A3A] dark:text-slate-100">
                                   <CheckCircle
-                                    size={15}
+                                    size={16}
                                     weight="fill"
                                     className="text-[#24C49B]"
                                   />
                                   {idx + 1}. {so.userName}
                                 </span>
-                                <span className="font-mono text-[10px] font-bold text-[#188F7A] dark:text-teal-400">
+                                <span className="font-mono text-[11px] font-bold text-[#188F7A] dark:text-teal-400">
                                   #{so.verificationHash.slice(0, 8)}
                                 </span>
                               </div>
-                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-5 text-[11px] text-slate-500">
+                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-5 text-xs text-slate-500">
                                 <span className="inline-flex items-center gap-1 font-mono">
-                                  <GlobeHemisphereWest size={12} />
+                                  <GlobeHemisphereWest size={13} />
                                   {so.ipAddress}
                                 </span>
                                 <span className="inline-flex items-center gap-1">
-                                  <DeviceMobile size={12} />
+                                  <DeviceMobile size={13} />
                                   {so.deviceInfo}
                                 </span>
                               </div>

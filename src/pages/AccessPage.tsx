@@ -159,7 +159,7 @@ export function AccessPage() {
                   key={user.id}
                   type="button"
                   onClick={() => switchDemoUser(user.id)}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-all active:scale-95 ${
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 ${
                     selected
                       ? 'bg-[#187A82] text-white shadow-xs dark:bg-[#24C49B] dark:text-[#082420]'
                       : 'bg-[#F4FBF7] text-[#1E3A3A] ring-1 ring-emerald-200/80 hover:bg-[#E7F7EE] dark:bg-zinc-900 dark:text-zinc-200 dark:ring-teal-900/60'
@@ -237,7 +237,7 @@ export function AccessPage() {
                     type="button"
                     disabled={u.id === currentUser.id}
                     onClick={() => toggleUserActive(u.id)}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors disabled:opacity-40 ${
+                    className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-bold transition-colors disabled:opacity-40 ${
                       u.active
                         ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
                         : 'bg-pink-50 text-[#D93B85] ring-1 ring-pink-200 dark:bg-pink-950/40 dark:text-pink-300'
@@ -254,7 +254,7 @@ export function AccessPage() {
                       key={r}
                       type="button"
                       onClick={() => updateUserRole(u.id, r)}
-                      className={`min-h-[32px] rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                      className={`min-h-[40px] rounded-full text-xs font-bold transition-all active:scale-95 ${
                         u.role === r
                           ? 'bg-[#187A82] text-white shadow-2xs dark:bg-[#24C49B] dark:text-[#082420]'
                           : 'text-slate-600 hover:text-[#187A82] dark:text-zinc-400 dark:hover:text-teal-300'
@@ -293,7 +293,7 @@ export function AccessPage() {
       <button
         type="button"
         onClick={resetDemoData}
-        className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full bg-white/80 text-xs font-semibold text-slate-500 ring-1 ring-emerald-200/70 transition-colors hover:bg-[#F4FBF7] active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-400 dark:ring-teal-900/60"
+        className="flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full bg-white/90 text-xs font-bold text-slate-600 ring-1 ring-emerald-200/80 transition-colors hover:bg-[#F4FBF7] active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-300 dark:ring-teal-900/60"
       >
         <ArrowCounterClockwise size={14} weight="bold" />
         รีเซ็ตข้อมูลทดสอบกลับเป็น 50 รายการตั้งต้น

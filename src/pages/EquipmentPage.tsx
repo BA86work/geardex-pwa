@@ -280,11 +280,11 @@ export function EquipmentPage() {
                 <span className="shrink-0 rounded-full bg-[#EEF9F2] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#187A82] dark:bg-teal-950 dark:text-teal-300">
                   #{item.itemNo}
                 </span>
-                <span className="truncate text-[13px] font-bold text-[#1E3A3A] dark:text-zinc-50">
+                <span className="truncate text-sm font-bold text-[#1E3A3A] dark:text-zinc-50">
                   {item.name}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 truncate text-[10.5px] text-slate-500 dark:text-zinc-400">
+              <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-zinc-400">
                 <span className="font-mono font-semibold">{item.qrCode}</span>
                 <span>•</span>
                 <span className="tabular-nums">×{item.expectedQty}</span>
@@ -298,7 +298,7 @@ export function EquipmentPage() {
                 )}
                 {item.defaultDamagedQty > 0 && (
                   <span className="inline-flex items-center gap-0.5 font-bold text-[#E0468F]">
-                    <WarningCircle size={11} weight="fill" />
+                    <WarningCircle size={12} weight="fill" />
                     ชำรุด {item.defaultDamagedQty}
                   </span>
                 )}
@@ -310,9 +310,9 @@ export function EquipmentPage() {
                 type="button"
                 onClick={() => setQrItem(item)}
                 aria-label={`ดู QR Code ของ ${item.name}`}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-[#EEF9F2] hover:text-[#187A82] active:scale-95 dark:hover:bg-teal-950 dark:hover:text-teal-300"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-[#EEF9F2] hover:text-[#187A82] active:scale-95 dark:hover:bg-teal-950 dark:hover:text-teal-300"
               >
-                <QrCode size={16} />
+                <QrCode size={18} />
               </button>
               {isAdmin && (
                 <>
@@ -320,17 +320,17 @@ export function EquipmentPage() {
                     type="button"
                     onClick={() => openEdit(item)}
                     aria-label={`แก้ไข ${item.name}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-[#EEF9F2] hover:text-[#187A82] active:scale-95 dark:hover:bg-teal-950 dark:hover:text-teal-300"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-[#EEF9F2] hover:text-[#187A82] active:scale-95 dark:hover:bg-teal-950 dark:hover:text-teal-300"
                   >
-                    <PencilSimple size={16} />
+                    <PencilSimple size={18} />
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteEquipment(item.id)}
                     aria-label={`ลบ ${item.name}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-pink-50 hover:text-[#E0468F] active:scale-95 dark:hover:bg-pink-950"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-pink-50 hover:text-[#E0468F] active:scale-95 dark:hover:bg-pink-950"
                   >
-                    <Trash size={16} />
+                    <Trash size={18} />
                   </button>
                 </>
               )}

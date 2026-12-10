@@ -69,7 +69,7 @@ interface FocusChallengeViewProps {
 
 const STICKY_SURFACE: Record<ThemeKey, string> = {
   annual: 'bg-[#EEF8F5]/95 dark:bg-[#0B1414]/95',
-  checkout: 'bg-[#F0FAF3]/95 dark:bg-[#0B1511]/95',
+  checkout: 'bg-[#FFFBF2]/95 dark:bg-[#17120A]/95',
   checkin: 'bg-[#ECF9F4]/95 dark:bg-[#091513]/95',
 };
 
@@ -547,9 +547,9 @@ export function FocusChallengeView({
           type="button"
           onClick={onBack}
           aria-label="กลับหน้าแรก"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#187A82] shadow-sm ring-1 ring-white/60 active:scale-95 dark:bg-[#142523] dark:text-teal-300 dark:ring-teal-900"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#187A82] shadow-sm ring-1 ring-white/60 active:scale-95 dark:bg-[#142523] dark:text-teal-300 dark:ring-teal-900"
         >
-          <ArrowLeft size={17} weight="bold" />
+          <ArrowLeft size={19} weight="bold" />
         </button>
 
         <div className="min-w-0 flex-1 text-center">
@@ -573,11 +573,11 @@ export function FocusChallengeView({
               }}
               aria-label="ใบขอซื้อ / สั่งของเพิ่ม"
               title="ใบขอซื้อ / สั่งของเพิ่ม"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#187A82] shadow-sm ring-1 ring-white/60 active:scale-95 dark:bg-[#142523] dark:text-teal-300 dark:ring-teal-900"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#187A82] shadow-sm ring-1 ring-white/60 active:scale-95 dark:bg-[#142523] dark:text-teal-300 dark:ring-teal-900"
             >
-              <ShoppingCartSimple size={17} weight="bold" />
+              <ShoppingCartSimple size={19} weight="bold" />
               {activeSession.extraOrders.length > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E0468F] px-1 text-[9px] font-black text-white">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#E0468F] px-1 text-[10px] font-black text-white">
                   {activeSession.extraOrders.length}
                 </span>
               )}
@@ -586,9 +586,9 @@ export function FocusChallengeView({
               type="button"
               onClick={() => setQrOpen(true)}
               aria-label="สแกน QR"
-              className="pogo-orb flex h-10 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-white active:scale-95"
+              className="pogo-orb flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold text-white active:scale-95"
             >
-              <QrCode size={16} weight="bold" />
+              <QrCode size={17} weight="bold" />
               QR
             </button>
           </div>
@@ -676,14 +676,14 @@ export function FocusChallengeView({
 
         {/* Clean 1-Row Brand / Custom Tag Filter (only shown when stage has 2+ tags) */}
         {stageTags.length >= 2 && (
-          <div className="no-scrollbar -mx-5 flex items-center gap-1.5 overflow-x-auto px-5 pb-0.5 pt-0.5">
+          <div className="no-scrollbar -mx-5 flex items-center gap-1.5 overflow-x-auto px-5 pb-0.5 pt-1">
             <button
               type="button"
               onClick={() => setSelectedTag('all')}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors active:scale-95 ${
+              className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-bold transition-colors active:scale-95 ${
                 selectedTag === 'all'
                   ? 'bg-[#187A82] text-white dark:bg-[#24C49B] dark:text-[#082420]'
-                  : 'bg-white/85 text-slate-600 ring-1 ring-emerald-200/80 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-teal-900'
+                  : 'bg-white/90 text-slate-600 ring-1 ring-emerald-200/80 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-teal-900'
               }`}
             >
               ทั้งหมด ({currentStage?.items.length ?? 0})
@@ -695,10 +695,10 @@ export function FocusChallengeView({
                   key={tag}
                   type="button"
                   onClick={() => setSelectedTag(tag)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors active:scale-95 ${
+                  className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-bold transition-colors active:scale-95 ${
                     active
                       ? 'bg-[#187A82] text-white dark:bg-[#24C49B] dark:text-[#082420]'
-                      : 'bg-white/85 text-slate-600 ring-1 ring-emerald-200/80 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-teal-900'
+                      : 'bg-white/90 text-slate-600 ring-1 ring-emerald-200/80 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-teal-900'
                   }`}
                 >
                   {tag}
@@ -971,28 +971,28 @@ export function FocusChallengeView({
                     )}
                   </button>
 
-                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (In-App Live Camera!) */}
+                  {/* Bottom 1-Tap Mandatory Photo Proof Bar (Comfortable 40px+ Touch Targets) */}
                   {editable && (
-                    <div className="mt-2 flex items-center gap-1 pt-1">
+                    <div className="mt-2.5 flex items-center gap-1.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() => setCameraTarget({ mode: 'card', item })}
-                        className={`flex min-h-[32px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full text-[10.5px] font-extrabold transition-transform active:scale-95 ${
+                        className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition-transform active:scale-95 ${
                           hasPhoto
                             ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
                             : 'pogo-btn-pink'
                         }`}
                       >
-                        <Camera size={13} weight="fill" />
+                        <Camera size={15} weight="fill" />
                         <span>{hasPhoto ? 'มีรูปแล้ว' : 'ถ่ายยืนยัน'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditor(item)}
                         aria-label={`ระบุ Serial / ชำรุด ${item.name}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3FBF7] text-[#187A82] ring-1 ring-emerald-200/80 active:scale-95 dark:bg-zinc-900 dark:text-teal-300 dark:ring-teal-900"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3FBF7] text-[#187A82] ring-1 ring-emerald-200/80 active:scale-95 dark:bg-zinc-900 dark:text-teal-300 dark:ring-teal-900"
                       >
-                        <SlidersHorizontal size={13} weight="bold" />
+                        <SlidersHorizontal size={16} weight="bold" />
                       </button>
                     </div>
                   )}
@@ -1528,7 +1528,7 @@ export function FocusChallengeView({
                                     onClick={() =>
                                       handleUnitStatusChange(u.unitId, opt.id)
                                     }
-                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors active:scale-95 ${
+                                    className={`min-h-[34px] rounded-full px-2.5 text-[11px] font-bold transition-colors active:scale-95 ${
                                       res.status === opt.id
                                         ? opt.id === 'ok'
                                           ? 'bg-[#24C49B] text-white'
