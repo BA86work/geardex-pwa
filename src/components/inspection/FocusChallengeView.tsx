@@ -10,6 +10,7 @@ import {
   DeviceMobile,
   GlobeHemisphereWest,
   LinkSimple,
+  ListBullets,
   LockSimple,
   Minus,
   Plus,
@@ -17,6 +18,7 @@ import {
   ShareNetwork,
   ShieldCheck,
   ShoppingCartSimple,
+  SquaresFour,
   Star,
   Trophy,
   WarningCircle,
@@ -154,6 +156,7 @@ export function FocusChallengeView({
     unitLabel?: string;
   } | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const unresolvedDisputes = useMemo(
     () => (activeSession.disputes ?? []).filter((d) => !d.resolved),
@@ -705,13 +708,41 @@ export function FocusChallengeView({
         style={{ top: 'calc(62px + env(safe-area-inset-top))' }}
         className={`sticky z-20 -mx-5 space-y-1 border-b border-emerald-200/70 px-5 pb-2 pt-2 backdrop-blur-xl transition-colors duration-500 dark:border-teal-900/70 ${STICKY_SURFACE[themeKey]}`}
       >
-        <div className="flex items-baseline justify-between px-0.5 text-xs">
-          <span className="font-bold text-stone-700 dark:text-stone-200">
+        <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
+          <span className="truncate font-bold text-stone-700 dark:text-stone-200">
             หมวดที่ {currentStageIdx + 1}/{stages.length} · {currentStage?.label}
           </span>
-          <span className="text-[11px] font-semibold tabular-nums text-[#187A82] dark:text-teal-300">
-            รูปยืนยัน {totalVerifiedCount}/{scopedEquipment.length} ({totalVerifiedPercent}%)
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-[11px] font-semibold tabular-nums text-[#187A82] dark:text-teal-300">
+              รูปยืนยัน {totalVerifiedCount}/{scopedEquipment.length} ({totalVerifiedPercent}%)
+            </span>
+            <div className="flex items-center rounded-full bg-white p-0.5 ring-1 ring-emerald-200/90 dark:bg-zinc-900 dark:ring-teal-900">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="มุมมองแถว"
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-[#187A82] text-white'
+                    : 'text-slate-400'
+                }`}
+              >
+                <ListBullets size={14} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-label="มุมมองกริด"
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-[#187A82] text-white'
+                    : 'text-slate-400'
+                }`}
+              >
+                <SquaresFour size={14} weight="bold" />
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="no-scrollbar -mx-5 flex items-center overflow-x-auto px-5 py-1">
@@ -885,8 +916,12 @@ export function FocusChallengeView({
             </div>
           )}
 
-          {/* 2-Column Callout-First Gear Grid (Name -> Prominent Qty -> Per-Unit Serial Status -> 1-Tap Photo Proof) */}
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* 2-Column Visual Gear Grid OR GrabMart/LINE MAN Horizontal Rows */}
+          <div
+            className={
+              viewMode === 'list' ? 'space-y-2' : 'grid grid-cols-2 gap-2.5'
+            }
+          >
             {filteredStageItems.map((item) => {
               const entry = activeSession.entries[item.id];
               const status = entry?.status ?? 'pending';
@@ -921,6 +956,115 @@ export function FocusChallengeView({
                   ? summarizeUnitChecks(units, entry.unitChecks).issueSummary
                   : '';
               const displaySymptom = unitSummary || entry?.note || '';
+
+              if (viewMode === 'list') {
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-center gap-3 rounded-2xl p-2.5 transition-all ${
+                      isOk
+                        ? 'bg-[#F3FBF7] ring-2 ring-[#24C49B] dark:bg-teal-950/30 dark:ring-teal-500/70'
+                        : isDamaged
+                        ? 'bg-pink-50/80 ring-2 ring-[#EC4899]/80 dark:bg-pink-950/30 dark:ring-pink-700'
+                        : isPartial
+                        ? 'bg-amber-50/80 ring-2 ring-amber-400/80 dark:bg-amber-950/30 dark:ring-amber-700'
+                        : 'bg-white shadow-2xs ring-1 ring-emerald-200/70 dark:bg-[#13201E] dark:ring-teal-900/70'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openEditor(item)}
+                      className="relative shrink-0 active:scale-95"
+                    >
+                      <GearImage
+                        item={item}
+                        customPhotoUrl={entry?.photoDataUrl}
+                        size="card"
+                        className="!h-16 !w-16 !rounded-2xl"
+                      />
+                      <span
+                        className={`absolute -right-1 -top-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-black tabular-nums text-white ${
+                          isDamaged
+                            ? 'bg-[#E0468F]'
+                            : isPartial || missingQty > 0
+                            ? 'bg-amber-500'
+                            : 'bg-[#187A82]'
+                        }`}
+                      >
+                        ×{targetQty}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditor(item)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {brand && (
+                          <span className="rounded-full bg-[#EEF9F2] px-1.5 py-0.5 text-[9px] font-extrabold text-[#187A82] dark:bg-teal-950/70 dark:text-teal-300">
+                            {brand.label}
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] font-semibold text-slate-400">
+                          #{item.itemNo}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 line-clamp-1 text-sm font-extrabold text-[#1E3A3A] dark:text-slate-100">
+                        {item.name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                        {isDamaged ? (
+                          <span className="font-extrabold text-[#E0468F]">
+                            ชำรุด {damagedQty}
+                          </span>
+                        ) : missingQty > 0 ? (
+                          <span className="font-extrabold text-amber-600">
+                            หาย {missingQty}
+                          </span>
+                        ) : isVerified ? (
+                          <span className="font-extrabold text-[#188F7A] dark:text-teal-400">
+                            {isMultiUnit
+                              ? `ครบ ${unitProgress.totalUnits} ตัว ✓`
+                              : 'ครบปกติ ✓'}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-slate-400">
+                            {isMultiUnit
+                              ? `ถ่าย ${unitProgress.verifiedUnits}/${unitProgress.totalUnits} ตัว`
+                              : 'รอถ่ายรูปยืนยัน'}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isMultiUnit
+                            ? openEditor(item)
+                            : setCameraTarget({ mode: 'card', item })
+                        }
+                        className={`flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold active:scale-95 ${
+                          isVerified
+                            ? 'bg-[#EEF9F2] text-[#187A82] ring-1 ring-[#8EE0B9]/80 dark:bg-teal-950/60 dark:text-teal-300'
+                            : 'pogo-btn-pink'
+                        }`}
+                      >
+                        <Camera size={15} weight="fill" />
+                        <span>
+                          {isMultiUnit
+                            ? `${unitProgress.verifiedUnits}/${unitProgress.totalUnits}`
+                            : isVerified
+                            ? 'มีรูป'
+                            : 'ถ่าย'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                );
+              }
 
               return (
                 <div
