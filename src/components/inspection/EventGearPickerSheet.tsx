@@ -161,9 +161,9 @@ export function EventGearPickerSheet({
       subtitle={
         step === 1
           ? 'ตั้งชื่องานและวันออกกองก่อนเลือกเฉพาะอุปกรณ์ที่จะขนไป'
-          : 'ติ๊กเลือกเฉพาะชิ้นที่จะนำไปถ่ายงานนี้ (ขากลับจะเช็คตามรายการนี้)'
+          : 'ติ๊กเลือกเฉพาะชิ้นที่จะนำไปถ่ายงานนี้ (ขากลับเช็คตามรายการนี้)'
       }
-      size="lg"
+      size="full"
       scrollable={false}
       footer={
         step === 1 ? (
@@ -226,12 +226,12 @@ export function EventGearPickerSheet({
                 ariaLabel="เลือกวันเบิกออกกอง"
               />
 
-              {/* Quick Starter Presets */}
+              {/* Quick Starter Presets — Clean 2x2 Grid (All 4 visible without scrolling!) */}
               <div>
                 <div className="mb-2 text-xs font-extrabold text-[#187A82] dark:text-teal-300">
                   ชุดเริ่มต้นแบบด่วน (ไปปรับเพิ่ม/ลดได้ในขั้นถัดไป)
                 </div>
-                <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
                   {PRESETS.map((p) => {
                     const active = preset === p.id;
                     return (
@@ -239,29 +239,29 @@ export function EventGearPickerSheet({
                         key={p.id}
                         type="button"
                         onClick={() => applyPreset(p.id)}
-                        className={`flex min-h-[62px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.99] ${
+                        className={`flex min-h-[82px] flex-col justify-between rounded-2xl p-3 text-left transition-all active:scale-[0.98] ${
                           active
                             ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
                             : 'bg-white ring-1 ring-emerald-100 hover:bg-[#F5FBF8] dark:bg-zinc-900 dark:ring-zinc-700'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[#1E3A3A] dark:text-white">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div className="text-xs font-extrabold leading-snug text-[#1E3A3A] dark:text-white">
                             {p.label}
                           </div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {p.desc}
-                          </div>
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                              active
+                                ? 'bg-[#24C49B] text-white'
+                                : 'bg-[#EEF9F2] text-transparent dark:bg-zinc-800'
+                            }`}
+                          >
+                            <Check size={12} weight="bold" />
+                          </span>
                         </div>
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                            active
-                              ? 'bg-[#24C49B] text-white'
-                              : 'bg-[#EEF9F2] text-transparent dark:bg-zinc-800'
-                          }`}
-                        >
-                          <Check size={14} weight="bold" />
-                        </span>
+                        <div className="mt-1 line-clamp-2 text-[10.5px] leading-snug text-slate-500 dark:text-slate-400">
+                          {p.desc}
+                        </div>
                       </button>
                     );
                   })}
@@ -352,7 +352,7 @@ export function EventGearPickerSheet({
                     key={item.id}
                     type="button"
                     onClick={() => toggleItem(item.id)}
-                    className={`flex min-h-[62px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all active:scale-[0.99] ${
+                    className={`flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left transition-all active:scale-[0.99] ${
                       checked
                         ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
                         : 'bg-white ring-1 ring-emerald-100/90 dark:bg-zinc-900 dark:ring-zinc-700'

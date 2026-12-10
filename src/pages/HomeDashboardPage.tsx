@@ -1014,7 +1014,7 @@ export function HomeDashboardPage({
             ? `${getSessionModeLabel(viewingReport)} • วันที่ ${viewingReport.shootDate}`
             : undefined
         }
-        size="lg"
+        size="full"
         scrollable={false}
         footer={
           viewingReport ? (

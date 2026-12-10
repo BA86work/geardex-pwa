@@ -128,7 +128,7 @@ export function ExtraOrdersSheet({
       subtitle={`ทั้งหมด ${orders.length} รายการ${
         totalBudget > 0 ? ` · งบประมาณ ฿${totalBudget.toLocaleString()}` : ''
       }`}
-      size="lg"
+      size="full"
       scrollable={false}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3">

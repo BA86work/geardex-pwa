@@ -239,7 +239,7 @@ export function QrScannerSheet({
           ? `หมวด: ${stageLabel} • แคปรูปยืนยันอัตโนมัติเมื่อสแกนเจอ (${checkedCount}/${totalCount})`
           : 'ส่อง QR บนอุปกรณ์ ระบบจะแคปรูปยืนยันให้อัตโนมัติในครั้งเดียว'
       }
-      size="lg"
+      size="full"
       scrollable={false}
       footer={
         /* SECTION 3: Manual QR Input (Pinned Footer) */
