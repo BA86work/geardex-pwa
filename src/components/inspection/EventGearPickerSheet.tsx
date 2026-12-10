@@ -100,6 +100,9 @@ export function EventGearPickerSheet({
   >({});
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'all' | EquipmentCategory>('all');
+  const [unitPickerItem, setUnitPickerItem] = useState<EquipmentItem | null>(
+    null
+  );
 
   useEffect(() => {
     if (open) {
@@ -111,6 +114,7 @@ export function EventGearPickerSheet({
       setSelectedUnitIds({});
       setSearch('');
       setCatFilter('all');
+      setUnitPickerItem(null);
     }
   }, [open]);
 
@@ -408,13 +412,10 @@ export function EventGearPickerSheet({
                     item.defaultDamagedQty -
                     (item.missingQty ?? 0)
                 );
-                const expandFull = checked && isMulti;
                 return (
                   <div
                     key={item.id}
-                    className={`flex flex-col justify-between rounded-2xl transition-all ${
-                      expandFull ? 'col-span-2' : ''
-                    } ${
+                    className={`flex flex-col justify-between rounded-2xl p-2.5 transition-all ${
                       checked
                         ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/40 dark:ring-teal-500'
                         : 'bg-white ring-1 ring-emerald-100/90 dark:bg-zinc-900 dark:ring-zinc-700'
@@ -423,22 +424,10 @@ export function EventGearPickerSheet({
                     <button
                       type="button"
                       onClick={() => toggleItem(item)}
-                      className={`w-full p-2.5 text-left active:scale-[0.98] ${
-                        expandFull
-                          ? 'flex items-center gap-3'
-                          : 'flex flex-col gap-2'
-                      }`}
+                      className="flex w-full flex-col gap-2 text-left active:scale-[0.98]"
                     >
-                      <div
-                        className={`relative ${
-                          expandFull ? 'h-16 w-20 shrink-0' : 'w-full'
-                        }`}
-                      >
-                        <GearImage
-                          item={item}
-                          size="card"
-                          className={expandFull ? '!h-16 !w-20 !rounded-xl' : '!h-20'}
-                        />
+                      <div className="relative w-full">
+                        <GearImage item={item} size="card" className="!h-20" />
                         <span
                           className={`absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 shadow-2xs transition-colors ${
                             checked
@@ -453,7 +442,7 @@ export function EventGearPickerSheet({
                         </span>
                       </div>
 
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 px-0.5">
                         <div className="line-clamp-2 text-xs font-extrabold leading-snug text-[#1E3A3A] dark:text-white">
                           {item.name}
                         </div>
@@ -477,36 +466,15 @@ export function EventGearPickerSheet({
                       </div>
                     </button>
 
-                    {/* Per-Unit Serial Picker (when multi-unit item is checked!) */}
-                    {expandFull && (
-                      <div className="border-t border-emerald-200/70 px-3 pb-2.5 pt-2 dark:border-teal-900/60">
-                        <div className="mb-1.5 text-[10.5px] font-bold text-[#187A82] dark:text-teal-300">
-                          เลือกตัวที่จะเบิกออก (แตะเพื่อเลือก/เอาออก):
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {units.map((u, idx) => {
-                            const unitPicked = pickedUnits.includes(u.unitId);
-                            return (
-                              <button
-                                key={u.unitId}
-                                type="button"
-                                onClick={() => toggleUnit(item, u.unitId)}
-                                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-extrabold transition-all active:scale-95 ${
-                                  unitPicked
-                                    ? 'bg-[#187A82] text-white shadow-2xs dark:bg-[#24C49B] dark:text-[#082420]'
-                                    : 'bg-white text-slate-500 ring-1 ring-emerald-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700'
-                                }`}
-                              >
-                                {unitPicked && <Check size={11} weight="bold" />}
-                                <span>ตัวที่ {idx + 1}</span>
-                                <span className="font-mono text-[10px] opacity-80">
-                                  ({u.serialNumber || u.label})
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                    {/* Uniform 1-Tap Serial Picker Trigger (keeps 2-col grid symmetric!) */}
+                    {checked && isMulti && (
+                      <button
+                        type="button"
+                        onClick={() => setUnitPickerItem(item)}
+                        className="mt-2 flex min-h-[32px] w-full items-center justify-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-extrabold text-[#187A82] ring-1 ring-[#6AD8AE] active:scale-95 dark:bg-zinc-900 dark:text-teal-300"
+                      >
+                        เลือก Serial ({pickedUnits.length}/{units.length}) ▾
+                      </button>
                     )}
                   </div>
                 );
@@ -515,6 +483,70 @@ export function EventGearPickerSheet({
           </ScrollSection>
         </div>
       )}
+
+      {/* Clean Sub-Sheet for Picking Specific Serial Units */}
+      <BottomSheet
+        open={Boolean(unitPickerItem)}
+        onClose={() => setUnitPickerItem(null)}
+        title={unitPickerItem ? `เลือก Serial: ${unitPickerItem.name}` : ''}
+        subtitle="แตะเลือกเฉพาะตัวที่จะขนไปออกกอง (ขากลับเช็คคืนตามตัวที่เลือก)"
+        size="auto"
+        footer={
+          <button
+            type="button"
+            onClick={() => setUnitPickerItem(null)}
+            className="pogo-btn-primary min-h-[48px] w-full rounded-full text-sm font-extrabold active:scale-[0.98]"
+          >
+            ยืนยัน ({unitPickerItem ? (selectedUnitIds[unitPickerItem.id] ?? []).length : 0} ตัว)
+          </button>
+        }
+      >
+        {unitPickerItem &&
+          (() => {
+            const units = getEquipmentUnits(
+              unitPickerItem,
+              unitPickerItem.expectedQty
+            );
+            const picked = selectedUnitIds[unitPickerItem.id] ?? [];
+            return (
+              <div className="grid grid-cols-2 gap-2">
+                {units.map((u, idx) => {
+                  const unitPicked = picked.includes(u.unitId);
+                  return (
+                    <button
+                      key={u.unitId}
+                      type="button"
+                      onClick={() => toggleUnit(unitPickerItem, u.unitId)}
+                      className={`flex min-h-[50px] items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition-all active:scale-95 ${
+                        unitPicked
+                          ? 'bg-[#EEF9F2] ring-2 ring-[#24C49B] dark:bg-teal-950/50 dark:ring-teal-500'
+                          : 'bg-white ring-1 ring-emerald-100 dark:bg-zinc-900 dark:ring-zinc-700'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#1E3A3A] dark:text-white">
+                          ตัวที่ {idx + 1}
+                        </div>
+                        <div className="truncate font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                          {u.serialNumber || u.label}
+                        </div>
+                      </div>
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                          unitPicked
+                            ? 'bg-[#24C49B] text-white'
+                            : 'bg-slate-100 text-transparent dark:bg-zinc-800'
+                        }`}
+                      >
+                        <Check size={12} weight="bold" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+      </BottomSheet>
     </BottomSheet>
   );
 }
